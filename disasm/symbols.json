@@ -1,0 +1,10 @@
+{
+  "labels": {
+    "D3F3": "RESET",
+    "FC24": "IRQ_HANDLER"
+  },
+  "comments": {
+    "FFF8": "IRQ vector",
+    "FFFE": "RESET vector"
+  }
+}

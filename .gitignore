@@ -1,0 +1,23 @@
+# ROMs & generated ROM disassembly (copyrighted game data)
+*.zip
+*.rom
+*.bin
+
+*.mp4
+*.webm
+*.avi
+*.png
+*.gif
+
+# MAME runtime folders
+cfg/
+nvram/
+sta/
+snap/
+inp/
+diff/
+
+# Python / temp artifacts
+__pycache__/
+*.pyc
+*.tmp.*
