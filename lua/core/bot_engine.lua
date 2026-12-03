@@ -41,6 +41,14 @@ local function can_beat(state, e)
     return state.gil.vitality > frames * (e.type == 0x27 and 2 or 1) + 16
 end
 
+-- Touch kills, sword or not: a Fire Pillar without the Red Necklace, a wisp the Ring doesn't cover ($AFA6:
+-- ring 1 = types 1-3, ring 2 = types 4-6, ring 3 = all)
+local function burns(state, e)
+    if e.type == 0x0C then return state.inv.necklace < 2 end
+    local ring = state.inv.ring
+    return e.type >= 0x01 and e.type <= 0x06 and not (ring == 3 or (ring == 1 and e.type <= 3) or (ring == 2 and e.type >= 4))
+end
+
 -- Build hazard penalty map for the 18x9 grid from active entities
 local function build_hazard_map(state, hunting_target)
     local pen = {}
@@ -51,6 +59,13 @@ local function build_hazard_map(state, hunting_target)
     end
 
     for _, e in ipairs(state.entities) do
+        -- casters (also invisible ones, which reappear where listed and cast at once) shoot along rows and columns
+        if CASTER[e.type] then
+            local ec, er = maze.world_to_cell(e.x, e.y)
+            for i = 1, 4 do
+                for _, d in ipairs(DIRS) do add_pen(ec + d.dc * i, er + d.dr * i, 40) end
+            end
+        end
         if e.collidable and (not hunting_target or e.base ~= hunting_target.base) then
             local ec, er = maze.world_to_cell(e.x, e.y)
             if e.type == 0x18 then
@@ -60,10 +75,7 @@ local function build_hazard_map(state, hunting_target)
                     add_pen(ec + (d and d.dc or 0) * step, er + (d and d.dr or 0) * step, 80)
                 end
             elseif e.type == 0x0C then
-                -- Fire Pillar (unless fireproof with Red Necklace)
-                if state.inv.necklace < 2 then
-                    add_pen(ec, er, 1000)
-                end
+                if burns(state, e) then add_pen(ec, er, 1000) end
             elseif SPELL[e.type] then
                 -- Active Magic Spell
                 add_pen(ec, er, 50)
@@ -72,10 +84,8 @@ local function build_hazard_map(state, hunting_target)
             elseif CASTER[e.type] then
                 add_pen(ec, er, 1000) -- lethal to touch: route around like a wall
             elseif e.type <= 0x06 then
-                -- Will-o'-Wisp: unkillable, touch = death unless the Ring covers its kind ($AFA6: ring 1 = types 1-3,
-                -- ring 2 = types 4-6, ring 3 = all). It drifts on, so keep clear of the cell ahead and around it too.
-                local ring = state.inv.ring
-                if not (ring == 3 or (ring == 1 and e.type <= 3) or (ring == 2 and e.type >= 4)) then
+                -- Will-o'-Wisp: unkillable. It drifts on, so keep clear of the cell ahead and around it too.
+                if burns(state, e) then
                     add_pen(ec, er, 1000)
                     local d = DIRS[(e.dir or 0) + 1]
                     if d then add_pen(ec + d.dc, er + d.dr, 400) end
@@ -129,8 +139,8 @@ function M.find_path(read_u8, sc, sr, gc, gr, hazard_pen)
                     local nc, nr = cur.c + d.dc, cur.r + d.dr
                     if nc >= 0 and nc <= 17 and nr >= 0 and nr <= 8 then
                         local nk = cell_key(nc, nr)
-                        -- >= 1000 is lethal (fire, caster, wisp): impassable unless it is the goal itself
-                        if not closed[nk] and ((hazard_pen[nk] or 0) < 1000 or nk == goal_k) then
+                        -- >= 1000 is lethal (fire, caster, wisp): impassable, even as the goal (a chest under a Fire Pillar)
+                        if not closed[nk] and (hazard_pen[nk] or 0) < 1000 then
                             local ng = g_score[cur.k] + 1 + (hazard_pen[nk] or 0)
                             if not g_score[nk] or ng < g_score[nk] then
                                 g_score[nk] = ng
@@ -489,7 +499,7 @@ function M.create()
     end
 
     -- Compute human-viable input table { up, down, left, right, btn1 } for current frame
-    function bot.step(state, tinfo, read_u8)
+    local function decide(state, tinfo, read_u8)
         local out = { up = 0, down = 0, left = 0, right = 0, btn1 = 0 }
         if not state.in_game or not state.floor_active or state.floor_clear then
             return out
@@ -616,14 +626,31 @@ function M.create()
         if (state.frame_cnt % 6 == 0) or goal_k ~= bot.last_goal_k or not bot.path or bot.stuck_cnt > 25 then
             bot.last_goal_k = goal_k
             bot.stuck_cnt = 0
-            local hmap = build_hazard_map(state, (type(hunt) == "table") and hunt or nil)
-            bot.path = M.find_path(read_u8, sc, sr, gc, gr, hmap)
+            bot.hmap = build_hazard_map(state, (type(hunt) == "table") and hunt or nil)
+            bot.path = M.find_path(read_u8, sc, sr, gc, gr, bot.hmap)
         end
 
         -- Determine target world position: next cell center along path (or exact hunt target if adjacent)
         local tx, ty = gc * 24, gr * 24
         if not bot.path then
             tx, ty = gx, gy -- every route crosses something lethal: wait for it to move or burn out
+            -- ...unless a melee enemy Gil can't outlast closes in: step to the safe neighbour farthest from it
+            local foe, fd = nil, 72
+            for _, e in ipairs(state.entities) do
+                local d = math.abs(e.x - gx) + math.abs(e.y - gy)
+                if e.collidable and ENEMY_NAMES[e.type] and e.type > 0x06 and not CASTER[e.type] and not SLIME[e.type]
+                   and d < fd and not can_beat(state, e) then foe, fd = e, d end
+            end
+            if foe then
+                local mask = maze.cell_open_mask(read_u8, sc, sr)
+                for _, d in ipairs(DIRS) do
+                    local nc, nr = sc + d.dc, sr + d.dr
+                    local nd = math.abs(nc * 24 - foe.x) + math.abs(nr * 24 - foe.y)
+                    if (mask & d.bit) ~= 0 and (bot.hmap[cell_key(nc, nr)] or 0) < 1000 and nd > fd then
+                        tx, ty, fd = nc * 24, nr * 24, nd
+                    end
+                end
+            end
         elseif #bot.path > 0 then
             local k = bot.path[1]
             tx, ty = (k % 18) * 24, math.floor(k / 18) * 24
@@ -720,6 +747,21 @@ function M.create()
             end
         end
 
+        return out
+    end
+
+    -- Whatever the goal: within 24px of something that kills on touch, only step straight away from it
+    -- (a Sorcerer's spell can turn into a Fire Pillar right in front of Gil; off the grid line, a sideways
+    -- press slides him onto that line)
+    function bot.step(state, tinfo, read_u8)
+        local out = decide(state, tinfo, read_u8)
+        for _, e in ipairs(state.entities) do
+            local dx, dy = e.x - state.gil.x, e.y - state.gil.y
+            if e.collidable and math.abs(dx) + math.abs(dy) < 24 and burns(state, e) then
+                local away = math.abs(dx) >= math.abs(dy) and (dx > 0 and "right" or "left") or (dy > 0 and "up" or "down")
+                for _, k in pairs(DIR_NAME) do out[k] = k == away and out[k] or 0 end
+            end
+        end
         return out
     end
 

@@ -72,8 +72,8 @@ It presses only what a person could: no frame-perfect tricks, no RNG manipulatio
 
 | Test | Result |
 | :--- | :--- |
-| Whole game from F1, 16 seeds | best floor F5–F9, average F6.8 |
-| Single-floor test (gear given), 8 seeds × 60 floors | 305 / 480 cleared |
+| Whole game from F1, 16 seeds | best floor F5–F15, average F7.8 |
+| Single-floor test (gear given), 8 seeds × 60 floors | 312 / 480 cleared |
 | F60 ending (Ki rescue), 8 seeds | 8 / 8 |
 
 Not solved yet: F59 Druaga (0 / 8), and the Lizard Man fights on F45 and F57 that the Excalibur and Ruby Mace depend on.
