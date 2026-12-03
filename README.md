@@ -14,9 +14,9 @@ Built for learning the game's hidden mechanics and 60-floor treasure conditions.
 
 What it draws:
 - **Hitboxes:** Gil body, active sword, shield guard box by shield tier, enemies, spells, and invisible Ghosts.
-- **Hazard timers:** Dragon/Quox fire-breath danger lanes + 32-frame warmup bars, Sorcerer fire-pillar countdown bars, and Wizard/Druid/Mage/Sorcerer cast/teleport bars.
+- **Hazard timers:** Dragon/Quox fire-breath danger lanes + 32-frame warmup bars, Sorcerer fire-pillar countdown bars, Wizard/Druid/Mage/Sorcerer teleport bars, and a white wizard cast clock above Gil (every visible wizard casts when the 0-255 timer wraps to 0).
 - **Key / Door / Chest indicators:** Spawn-tile box (`□`, turns gold when spawned), highlights for invisible Doors (F29+) and Keys (F35+), and color-coded screen-edge ticks when off-screen.
-- **Status & 60F Treasure Guide:** `Vitality / Mattock / Timer` in the top-right and a 1-line floor treasure tracker on the bottom purple border. Press **`G`** in a 4:3 (or wider) MAME window to use the left/right side margins instead.
+- **Status & 60F Treasure Guide:** `V`itality / `M`attock / `E`nemies left and the 0-255 timer in the top-right, and a 1-line floor treasure tracker on the bottom purple border. Press **`G`** in a 4:3 (or wider) MAME window to use the left/right side margins instead; that mode also lists the enemies left on the floor by type.
 
 ### Running the HUD
 
@@ -50,7 +50,7 @@ Work-in-progress auto-play script built on the same RAM/maze core. Uses hazard-a
 
 | Native 3:4 | 4:3 Side-Panel |
 | :---: | :---: |
-| ![Bot engaging Druid in 3:4](assets/bot.png) | ![Bot engaging Druid in 4:3](assets/bot_4x3.png) |
+| ![Bot on F12 in 3:4](assets/bot.png) | ![Bot on F12 in 4:3](assets/bot_4x3.png) |
 
 **MAME:**
 ```powershell
