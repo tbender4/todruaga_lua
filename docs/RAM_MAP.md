@@ -7,7 +7,7 @@ All addresses verified against `disasm/todruaga_main.asm` and live MAME 0.289 ex
 | Address | Size | Name | Description |
 | :--- | :---: | :--- | :--- |
 | `$1000` | u8 | `vblank_cnt` | Incremented every VBlank IRQ (`$FC7F`) |
-| `$1001` | u8 | `frame_cnt` | Global frame counter (`$FC7C`) |
+| `$1001` | u8 | `frame_cnt` | Global frame counter (`$FC7C`), wraps 255→0. Every visible Mage/Sorcerer/Druid/Wizard casts on the frame it hits `0` and flickers for `0..15` (`$B0A8`) |
 | `$1008` | u8 | `scroll_x` | Horizontal maze scroll register (`$00..$F0`; decreases moving right) |
 | `$1012` | u8 | `p1_input` | Raw P1 joystick bits (`01`=Up, `02`=Right, `04`=Down, `08`=Left) |
 | `$1013` | u8 | `p1_dir` | Last P1 direction (`00`=Up, `01`=Right, `02`=Down, `03`=Left) |
@@ -19,7 +19,7 @@ All addresses verified against `disasm/todruaga_main.asm` and live MAME 0.289 ex
 | `$1020` | u8 | `floor_clear` | Nonzero when floor is cleared / exiting door |
 | `$1022` | u8 | `has_key` | Nonzero once Gil has picked up the Key (`$B75A`) |
 | `$1023` | u8 | `door_open` | Nonzero once the floor's Door has been opened (`$B7DA`) |
-| `$1024` | u8 | `internal_timer` | Internal floor/red-time/wizard timer (starts `$80` = 128 on floor start) |
+| `$1024` | u8 | `start_timer` | One-shot floor-start countdown: set to `$80` (`$A836`), decremented to `0` and held (`$A922`); also gates the Chime treasure (`$B792`) |
 | `$1025` | u8 | `gil_hit_flag` | Incremented when an active entity collides with Gil (`$AE1E`) |
 | `$1027` | u8 | `chest_spawned` | Nonzero once the floor's Treasure Chest has appeared |
 | `$1028` | u8 | `treasure_prog` | Per-floor treasure progress counter / bitmask (cleared at floor start) |

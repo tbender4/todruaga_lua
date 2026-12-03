@@ -28,6 +28,7 @@ mame todruaga -autoboot_script lua/todruaga_hud.lua
 **BizHawk:**
 1. Load `todruaga.zip`.
 2. `Tools -> Lua Console -> Script -> Open Script -> lua/todruaga_bizhawk.lua` (opens the same playfield overlay plus a WinForms side window with checkboxes and live readouts).
+3. Tick **BOT AUTO-PLAY** in that window to let the bot play; untick it to take over.
 
 ### MAME Hotkeys
 

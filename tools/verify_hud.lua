@@ -43,7 +43,7 @@ emu.register_frame_done(function()
 
     if frame == 895 then
         print(string.format("F%02d idle: vit=%d mat=%d tmr=%d ents=%d chest=(%X,%X) key=(%X,%X) door=(%X,%X) tinfo=%s",
-            state.floor, state.gil.vitality, state.mattock_uses, state.internal_timer, #state.entities,
+            state.floor, state.gil.vitality, state.mattock_uses, state.frame_cnt, #state.entities,
             state.chest.x, state.chest.y, state.key.x, state.key.y, state.door.x, state.door.y, tinfo.progress))
         scr:snapshot("hud_f1_idle.png")
     elseif frame == 930 then

@@ -8,6 +8,7 @@ local M = {}
 function M.get_max_hp(typ, subtype)
     if typ == 0x13 then return 24 end
     if typ == 0x15 or typ == 0x16 or typ == 0x1B or typ == 0x1C then return 48 end
+    if typ == 0x23 then return 96 end
     if typ == 0x17 then
         if subtype == 0 then return 48 end
         if subtype == 1 then return 80 end
@@ -15,6 +16,22 @@ function M.get_max_hp(typ, subtype)
     end
     return 0
 end
+
+-- Enemy names by entity_type, mapped by warping MAME to all 60 floors and matching
+-- piyo.ciao.jp/gm/Druaga floor lists. Spells ($0A/$0B/$0C/$0F) and the $14 helper slot
+-- that Knights/Dragons own are not enemies.
+-- $1E/$24/$25/$2F (one each on F60/F45/F57/F29) sit in slot $2100 with no hitbox or HP: floor-event objects, not enemies.
+M.ENEMY_NAMES = {
+    [0x03] = "Blue Wisp",     [0x06] = "Red Wisp",
+    [0x07] = "Green Slime",   [0x08] = "Red Slime",     [0x09] = "Black Slime",
+    [0x21] = "Blue Slime",    [0x22] = "DkGreen Slime", [0x28] = "DkYellow Slime",
+    [0x0D] = "Mage",          [0x0E] = "Sorcerer",      [0x10] = "Wizard",        [0x11] = "Druid",
+    [0x13] = "Mage Ghost",    [0x29] = "Druid Ghost",   [0x2A] = "Wizard Ghost",
+    [0x20] = "Blue Knight",   [0x15] = "Black Knight",  [0x16] = "Mirror Knight",
+    [0x1C] = "Hyper Knight",  [0x1B] = "Red Knight",    [0x27] = "Lizard Man",    [0x23] = "Fast Knight", -- F59, 96 HP
+    [0x17] = "Quox",          [0x2D] = "Silver Dragon", [0x2E] = "Black Dragon",
+    [0x26] = "Green Roper",   [0x2B] = "Red Roper",     [0x2C] = "Blue Roper",
+}
 
 -- Shield half-size from $BC4D table (indexed by $1715)
 M.SHIELD_HALF = { [0] = 10, [1] = 15, [2] = 19 }
@@ -69,7 +86,6 @@ function M.snapshot(read_u8)
         floor          = floor_idx + 1,
         time_val       = u16_be(r, 0x101B),
         lives          = r(0x101E),
-        internal_timer = r(0x1024),
         treasure_prog  = r(0x1028),
         mattock_uses   = r(0x1029),
         inv            = inv,
@@ -108,7 +124,10 @@ function M.snapshot(read_u8)
         },
 
         entities = {},
+        enemies  = {},  -- { {name=, n=}, ... } sorted by name
+        enemy_total = 0,
     }
+    local counts = {}
 
     -- Read active enemy / hazard slots ($2100..$2760, stride $20)
     for base = 0x2100, 0x2760, 0x20 do
@@ -127,8 +146,15 @@ function M.snapshot(read_u8)
                 max_hp     = M.get_max_hp(typ, subtype),
                 spr_pal    = r(base + 0x1B),
             }
+            local name = M.ENEMY_NAMES[typ]
+            if name then
+                counts[name] = (counts[name] or 0) + 1
+                s.enemy_total = s.enemy_total + 1
+            end
         end
     end
+    for name, n in pairs(counts) do s.enemies[#s.enemies + 1] = { name = name, n = n } end
+    table.sort(s.enemies, function(a, b) return a.name < b.name end)
 
     return s
 end

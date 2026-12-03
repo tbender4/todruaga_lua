@@ -86,22 +86,18 @@ function M.create()
         local gw = gx1 - gx0
         local gh = gy1 - gy0
 
-        local vit_str = string.format("Vitality: %d", state.gil.vitality)
-        local mat_str = string.format("Mattock: %d", state.mattock_uses)
-        local tmr_str = string.format("Timer: %03d", state.internal_timer)
-
         -- MODE B: 4:3 SIDE-PANEL GADGET SCREEN (fits 4:3+ side margins; auto-falls back to inside on 3:4)
         if cfg.panel_mode == "side" and has_sides and gx0 >= 0.14 then
-            -- LEFT MARGIN: Floor, Vitality, Mattock, Timer, Key/Door/Combat, Gear
+            -- LEFT MARGIN: Floor, Vitality, Mattock, Timer, Key/Door/Combat, Gear, Enemies
             local lx0, lx1 = 0.008, gx0 - 0.008
-            ui:draw_box(lx0, 0.015, lx1, 0.62, 0xFF406080, 0xD80A0C12)
+            ui:draw_box(lx0, 0.015, lx1, 0.985, 0xFF406080, 0xD80A0C12)
             local lx = lx0 + 0.008
             local y = 0.030
             local dy = 0.036
             ui:draw_text(lx, y, string.format("DRUAGA  F%02d", state.floor), 0xFFFFD800) ; y = y + dy * 1.2
             ui:draw_text(lx, y, string.format("Vit: %d/%d", state.gil.vitality, state.gil.max_vitality), 0xFF60FF80) ; y = y + dy
             ui:draw_text(lx, y, string.format("Mat: %d", state.mattock_uses), 0xFFE0E0FF) ; y = y + dy
-            ui:draw_text(lx, y, string.format("Tmr: %03d", state.internal_timer), 0xFFE0E0FF) ; y = y + dy
+            ui:draw_text(lx, y, string.format("Tmr: %03d", state.frame_cnt), 0xFFE0E0FF) ; y = y + dy
             ui:draw_text(lx, y, string.format("TIME:%04X0", state.time_val), 0xFFFFC080) ; y = y + dy * 1.2
             ui:draw_text(lx, y, "Key: " .. (state.key.collected and "GOT" or "Find"),
                 state.key.collected and 0xFF40FF60 or 0xFFFFE800) ; y = y + dy
@@ -114,7 +110,11 @@ function M.create()
             local inv = state.inv
             ui:draw_text(lx, y, "-- GEAR --", 0xFF40FFFF) ; y = y + dy
             ui:draw_text(lx, y, string.format("Sw%d Sh%d Ar%d Hm%d", inv.sword, inv.shield, inv.armor, inv.helmet), 0xFFCCCCCC) ; y = y + dy
-            ui:draw_text(lx, y, string.format("Mt%d Cn%d Nk%d Rg%d", inv.mattock, inv.candle, inv.necklace, inv.ring), 0xFFCCCCCC)
+            ui:draw_text(lx, y, string.format("Mt%d Cn%d Nk%d Rg%d", inv.mattock, inv.candle, inv.necklace, inv.ring), 0xFFCCCCCC) ; y = y + dy * 1.2
+            ui:draw_text(lx, y, string.format("-- ENEMIES %d --", state.enemy_total), 0xFF40FFFF) ; y = y + dy
+            for _, e in ipairs(state.enemies) do
+                ui:draw_text(lx, y, string.format("%-14s%d", e.name, e.n), 0xFFFF9090) ; y = y + dy * 0.9
+            end
 
             -- RIGHT MARGIN: 60-Floor Treasure Guide + Compact Layer Toggles
             local rx0, rx1 = gx1 + 0.008, 0.992
@@ -166,8 +166,8 @@ function M.create()
         local by0 = gy0 + gh * 0.000
         local by1 = gy0 + gh * 0.056
         ui:draw_box(bx0, by0, bx1, by1, 0x00000000, 0xFF000000)
-        ui:draw_text(bx0 + gw * 0.01, by0 + gh * 0.002, string.format("%13s", string.format("V:%d M:%d", state.gil.vitality, state.mattock_uses)), 0xFFFFFFFF)
-        ui:draw_text(bx0 + gw * 0.01, by0 + gh * 0.028, string.format("%13s", string.format("Tmr:%03d F%02d", state.internal_timer, state.floor)), 0xFFE0E0FF)
+        ui:draw_text(bx0 + gw * 0.01, by0 + gh * 0.002, string.format("%13s", string.format("V%d M%d E%d", state.gil.vitality, state.mattock_uses, state.enemy_total)), 0xFFFFFFFF)
+        ui:draw_text(bx0 + gw * 0.01, by0 + gh * 0.028, string.format("%13s", string.format("Tmr:%03d F%02d", state.frame_cnt, state.floor)), 0xFFE0E0FF)
 
         -- Bottom purple stone border (py=256..271 -> 0.888..0.942): zero maze overlap & never covers late-game items
         if cfg.treasure_ui and tinfo and tinfo.status ~= "NONE" then

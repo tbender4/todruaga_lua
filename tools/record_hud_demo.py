@@ -88,7 +88,7 @@ emu.register_frame_done(function()
         logf:write(string.format(
             "%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%04X\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%s\\t%s\\t%s\\t%s\\t%s\\n",
             idx, state.floor, state.gil.vitality, state.gil.max_vitality,
-            state.mattock_uses, state.internal_timer, state.time_val,
+            state.mattock_uses, state.frame_cnt, state.time_val,
             state.key.collected and 1 or 0, state.door.open and 1 or 0,
             state.gil.sword_active and 1 or 0, state.gil.shield_active and 1 or 0,
             inv.sword, inv.shield, inv.armor, inv.helmet, inv.mattock, inv.candle, inv.necklace, inv.ring,

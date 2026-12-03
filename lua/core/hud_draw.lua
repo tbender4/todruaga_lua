@@ -190,6 +190,11 @@ function M.draw_playfield(plat, state, cfg, treasure_info)
                 plat.draw_pbox(gx - 8, py_pip, gx - 2, py_pip + 1, 0x00000000, 0xFF4090FF)
             end
         end
+
+        -- Wizard cast clock: every visible Mage/Sorcerer/Druid/Wizard casts when $1001 wraps to 0 (ROM $B0A8)
+        if cfg.hazards then
+            draw_bar(plat, gx, gy - 5, (256 - state.frame_cnt) % 256, 255, 16, 0xFFFFFFFF)
+        end
     end
 end
 
