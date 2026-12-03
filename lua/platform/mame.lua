@@ -75,6 +75,34 @@ function M.create()
         end
     end
 
+    -- Word-wrap text to lines that fit `width` (normalized). MAME's UI font averages ~0.45 of its line height
+    -- (~0.03 of the window height) per character; measuring needs a live window, so estimate from that.
+    local function split(text, max)
+        local lines, line = {}, ""
+        for word in text:gmatch("%S+") do
+            if #line > 0 and #line + 1 + #word > max then
+                lines[#lines + 1] = line
+                line = word
+            else
+                line = (#line > 0) and (line .. " " .. word) or word
+            end
+        end
+        if #line > 0 then lines[#lines + 1] = line end
+        return lines
+    end
+    -- balance: same number of lines, but as even as possible (for the paged hint)
+    local function wrap(text, width, win_aspect, balance)
+        local max = math.max(8, math.floor(width * win_aspect / (0.45 * 0.03)))
+        local lines = split(text, max)
+        if balance and #lines > 1 then
+            for m = math.ceil(#text / #lines), max do
+                local even = split(text, m)
+                if #even <= #lines then return even end
+            end
+        end
+        return lines
+    end
+
     local function tag_color(tag)
         if tag == "KEY" then return 0xFF40FF60 end
         if tag == "AVOID" then return 0xFFFF4040 end
@@ -88,6 +116,7 @@ function M.create()
         return 0xFFFFFFFF
     end
 
+    local hint_tick = 0 -- frames the bottom hint has been shown, for paging
     -- Render upright text HUD via MAME `ui_container` (Mode A: inside | Mode B: side-panel)
     function plat.draw_panels(state, cfg, tinfo)
         if not ui or not state.in_game then return end
@@ -144,19 +173,10 @@ function M.create()
             if tinfo then
                 ui:draw_text(rx, y, string.format("[%s]", tinfo.tag), tag_color(tinfo.tag)) ; y = y + dy * 0.9
                 ui:draw_text(rx, y, tinfo.item, tag_color(tinfo.tag)) ; y = y + dy
-                -- Word-wrap hint to fit 4:3 margin (~18 chars/line)
-                local line = ""
-                for word in tinfo.hint:gmatch("%S+") do
-                    if #line + #word + 1 > 18 and #line > 0 then
-                        ui:draw_text(rx, y, line, 0xFFFFFFFF) ; y = y + dy * 0.9
-                        line = word
-                    else
-                        line = (#line > 0) and (line .. " " .. word) or word
-                    end
+                for _, line in ipairs(wrap(tinfo.hint, rx1 - rx - 0.008, win_aspect)) do
+                    ui:draw_text(rx, y, line, 0xFFFFFFFF) ; y = y + dy * 0.9
                 end
-                if #line > 0 then
-                    ui:draw_text(rx, y, line, 0xFFFFFFFF) ; y = y + dy
-                end
+                y = y + dy * 0.1
                 if tinfo.progress ~= "" then
                     ui:draw_text(rx, y, ">" .. tinfo.progress, status_color(tinfo.status)) ; y = y + dy
                 end
@@ -223,14 +243,24 @@ function M.create()
         ui:draw_text(bx0 + gw * 0.01, by0 + gh * 0.002, string.format("%13s", string.format("V%d M%d E%d", state.gil.vitality, state.mattock_uses, state.enemy_total)), 0xFFFFFFFF)
         ui:draw_text(bx0 + gw * 0.01, by0 + gh * 0.028, string.format("%13s", string.format("Tmr:%03d F%02d", state.frame_cnt, state.floor)), 0xFFE0E0FF)
 
-        -- Bottom purple stone border (py=256..271 -> 0.888..0.942): zero maze overlap & never covers late-game items
+        -- Bottom stone border (py=248..271 -> 0.861..0.942): below the maze, above the item row.
+        -- Line 1: floor, tag, item, progress. Line 2: the hint, paging every 2s when it needs more than one line.
         if cfg.treasure_ui and tinfo and tinfo.status ~= "NONE" then
-            local ty0 = gy0 + gh * 0.888
+            local ty0 = gy0 + gh * 0.861
             local ty1 = gy0 + gh * 0.942
-            ui:draw_box(gx0 + gw * 0.01, ty0, gx1 - gw * 0.01, ty1, 0xB0406080, 0xE0080A10)
-            local msg = string.format("F%02d [%s] %s: %s", state.floor, tinfo.tag, tinfo.item,
-                (tinfo.progress ~= "") and tinfo.progress or tinfo.hint)
-            ui:draw_text(gx0 + gw * 0.025, ty0 + gh * 0.012, msg, status_color(tinfo.status))
+            local tx0, tx1 = gx0 + gw * 0.01, gx1 - gw * 0.01
+            ui:draw_box(tx0, ty0, tx1, ty1, 0xB0406080, 0xE0080A10)
+            local head = string.format("F%02d [%s] %s", state.floor, tinfo.tag, tinfo.item)
+            if tinfo.progress ~= "" then head = head .. " > " .. tinfo.progress end
+            local tx = tx0 + gw * 0.015
+            ui:draw_text(tx, ty0 + gh * 0.005, head, status_color(tinfo.status))
+            local pages = wrap(tinfo.hint, tx1 - tx - gw * 0.01 - 7 * 0.0135 / win_aspect, win_aspect, true) -- room for " (1/2)"
+            hint_tick = hint_tick + 1
+            local page = pages[math.floor(hint_tick / 120) % math.max(1, #pages) + 1]
+            if page then
+                if #pages > 1 then page = page .. string.format("  (%d/%d)", math.floor(hint_tick / 120) % #pages + 1, #pages) end
+                ui:draw_text(tx, ty0 + gh * 0.042, page, 0xFFE0E0E0)
+            end
         end
     end
 
