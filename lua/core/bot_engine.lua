@@ -34,6 +34,13 @@ local function cell_key(c, r)
     return r * 18 + c
 end
 
+-- Melee trade: knights drain 1 vitality a contact frame ($BFA9), Lizard Man 2 ($C53C); Gil deals 2 a hitting frame
+-- with sword 2+, else 1 ($C5CD). Only take a fight Gil wins with vitality to spare.
+local function can_beat(state, e)
+    local frames = e.hp / (state.inv.sword >= 2 and 2 or 1)
+    return state.gil.vitality > frames * (e.type == 0x27 and 2 or 1) + 16
+end
+
 -- Build hazard penalty map for the 18x9 grid from active entities
 local function build_hazard_map(state, hunting_target)
     local pen = {}
@@ -65,9 +72,14 @@ local function build_hazard_map(state, hunting_target)
             elseif CASTER[e.type] then
                 add_pen(ec, er, 1000) -- lethal to touch: route around like a wall
             elseif e.type <= 0x06 then
-                -- Will-o'-Wisp (unless protected by Ring)
-                if state.inv.ring == 0 then
+                -- Will-o'-Wisp: unkillable, touch = death unless the Ring covers its kind ($AFA6: ring 1 = types 1-3,
+                -- ring 2 = types 4-6, ring 3 = all). It drifts on, so keep clear of the cell ahead and around it too.
+                local ring = state.inv.ring
+                if not (ring == 3 or (ring == 1 and e.type <= 3) or (ring == 2 and e.type >= 4)) then
                     add_pen(ec, er, 1000)
+                    local d = DIRS[(e.dir or 0) + 1]
+                    if d then add_pen(ec + d.dc, er + d.dr, 400) end
+                    for _, n in ipairs(DIRS) do add_pen(ec + n.dc, er + n.dr, 100) end
                 end
             elseif e.type == 0x15 or e.type == 0x16 or e.type == 0x17 or e.type == 0x1B or e.type == 0x1C then
                 -- Knights / Dragons
@@ -184,9 +196,9 @@ function M.create()
     end
 
     -- Check if an incoming magic spell is lined up with Gil and heading toward Gil
-    local function incoming_spell_face_dir(state)
+    local function incoming_spell_face_dir(state, range)
         local gx, gy = state.gil.x, state.gil.y
-        local best_opp, best_d, best_e = nil, 72, nil
+        local best_opp, best_d, best_e = nil, range, nil
         for _, e in ipairs(state.entities) do
             if e.collidable and SPELL[e.type] then
                 local dx, dy = e.x - gx, e.y - gy
@@ -206,6 +218,17 @@ function M.create()
         return t
     end
 
+    -- Floor time ($101B-C, BCD) drops 1 every 2 frames; at 0 four Will-o'-Wisps come for Gil ($A545). Is there time
+    -- for a detour via (x, y) and then the Key and Door? Gil covers 0.5px/frame (1 with Jet Boots); 1.5x for the maze.
+    local function time_for(state, x, y, spare)
+        local left = 2 * (tonumber(string.format("%x", state.time_val)) or 0)
+        local dist, cx, cy = 0, state.gil.x, state.gil.y
+        for _, p in ipairs(state.key.collected and { { x = x, y = y }, state.door } or { { x = x, y = y }, state.key, state.door }) do
+            dist, cx, cy = dist + math.abs(p.x - cx) + math.abs(p.y - cy), p.x, p.y
+        end
+        return left > 1.5 * dist / (state.inv.boots > 0 and 1 or 0.5) + 300 + (spare or 0)
+    end
+
     -- Decide high-level goal cell (gc, gr) and optional hunt target
     local function pick_goal(state, tinfo)
         local fl = state.floor
@@ -214,18 +237,54 @@ function M.create()
             bot.last_lives = state.lives
             bot.f6_touched = false
             bot.f13_door = false
+            bot.f57_door, bot.dru_faded, bot.dru_seen_solid, bot.dru_x, bot.dru_up = false, false, false, nil, false
+            bot.wp_step, bot.face_pre = 1, false
             bot.path = nil
         end
 
         -- 1. If a non-cursed treasure chest is spawned and not yet collected, go grab it!
-        if state.chest.spawned and not state.chest.collected and (not tinfo or tinfo.tag ~= "AVOID") then
+        if state.chest.spawned and not state.chest.collected and (not tinfo or tinfo.tag ~= "AVOID")
+           and time_for(state, state.chest.x, state.chest.y) then
             local cc, cr = maze.world_to_cell(state.chest.x, state.chest.y)
             bot.goal_label = "Get " .. (tinfo and tinfo.item or "Chest")
             return cc, cr, nil
         end
 
-        -- 2. Essential ([KEY]) floor treasure objectives (Milestone 3A: F01-F15)
-        if not state.chest.spawned and tinfo and tinfo.tag == "KEY" and tinfo.status == "ACTIVE" then
+        -- Excalibur: the F45 chest gives potion 7; touching the object in slot $2100 with it turns the
+        -- Dragon Slayer into Excalibur ($EB32, needs the F24 item $1721 or it ends up as sword 4)
+        if fl == 45 and state.inv.potion == 7 and state.inv.sword == 2 then
+            for _, e in ipairs(state.entities) do
+                if e.base == 0x2100 then
+                    bot.goal_label = "Touch Excalibur Stone"
+                    return e.x // 24, e.y // 24, nil
+                end
+            end
+        end
+
+        -- Stand on exact points in order; p[3] = required facing, reached by walking in from the cell behind
+        local function walk(pts, label)
+            local p = pts[bot.wp_step]
+            if p and state.gil.x == p[1] and state.gil.y == p[2] and (not p[3] or state.gil.dir == p[3]) then
+                bot.wp_step, bot.face_pre = bot.wp_step + 1, false
+                p = pts[bot.wp_step]
+            end
+            if not p then return nil end
+            bot.goal_label = string.format("%s %d/%d", label, bot.wp_step, #pts)
+            bot.walk_dir = p[3]
+            if p[3] and bot.face_pre then
+                local bx, by = p[1] - DIRS[p[3] + 1].dc * 24, p[2] - DIRS[p[3] + 1].dr * 24
+                if state.gil.x == bx and state.gil.y == by then bot.face_pre = false
+                else return bx // 24, by // 24, nil end
+            end
+            return p[1] // 24, p[2] // 24, p[3] and "FACE" or nil
+        end
+
+        -- 2. Treasures on the chain Druaga checks at F59 ($EA5F: Hyper Helmet/Armor/Gauntlet, Blue Line Shield,
+        -- Excalibur, Blue Crystal Rod) and their prerequisites. Conditions from the ROM routines at $83A1;
+        -- each one retries until met, so a branch only needs the inventory check.
+        local inv = state.inv
+        -- (a pursuit takes a while: only start or keep one with 1000 frames to spare)
+        if not state.chest.spawned and tinfo and time_for(state, state.gil.x, state.gil.y, 1000) then
             if fl == 1 and state.inv.mattock == 0 then
                 local t = target(state, function(e) return e.type == 0x07 end)
                 if t then
@@ -299,6 +358,120 @@ function M.create()
                         return tc, tr, t
                     end
                 end
+            elseif fl == 12 and inv.armor == 0 then
+                -- Armor ($EF74): a Druid (slot $2160/$2180) shows itself on the bottom row; wait there for one
+                bot.goal_label = "Lure Druid to Bottom Row"
+                return maze.world_to_cell(state.gil.x, 0), 8, nil
+            elseif fl == 18 and inv.sword == 1 then
+                -- Dragon Slayer ($F070): stay off the outer walls for 3 wraps of $1001 (~13 s)
+                bot.goal_label = "Wait Off the Walls (" .. state.treasure_prog .. "/3)"
+                return 8, 4, nil
+            elseif fl == 24 then
+                -- Item Excalibur needs at F45 ($1721, $EB5D): stand on the chest tile and swing ($15EC == 6, $F221)
+                local cc, cr = maze.world_to_cell(state.chest.x, state.chest.y)
+                bot.goal_label = "Swing on Chest Tile"
+                return cc, cr, "SWING"
+            elseif fl == 26 and inv.gauntlet == 1 and not state.key.collected then
+                -- Hyper Gauntlet ($F24C): hold the Key with 1..3 of the 4 Druids ($2160..$21C0) alive: kill one first
+                local alive = 0
+                for _, e in ipairs(state.entities) do
+                    if e.base >= 0x2160 and e.base <= 0x21C0 then alive = alive + 1 end
+                end
+                if alive == 4 then
+                    local t = target(state, function(e) return e.collidable and e.base >= 0x2160 and e.base <= 0x21C0 end)
+                    if t then
+                        local tc, tr = maze.world_to_cell(t.x, t.y)
+                        bot.goal_label = "Kill One Druid"
+                        return tc, tr, t
+                    end
+                end
+            elseif fl == 29 and inv.mattock == 2 then
+                -- Gold Mattock ($F2E4): rotate the stick up, right, down, left three times
+                bot.goal_label = "Rotate Stick"
+                local sc, sr = maze.world_to_cell(state.gil.x, state.gil.y)
+                return sc, sr, "ROTATE"
+            elseif (fl == 45 and inv.sword == 2) or (fl == 57 and inv.balance < 2) or fl == 59 then
+                -- Excalibur ($F70C): kill Lizard Man, Hyper, Mirror, Black, Blue Knight in that order (each while the
+                -- next is alive). Ruby Mace ($F9C3): kill slots $2100 and $2220. F59: kill Druaga ($2200, type $23,
+                -- several forms) before leaving, or the gear is stripped and Gil warps to F10-17 ($E9F1 -> $EA09).
+                -- Dragons ($2140, $21A0) first: Druaga's death pause sheathes the sword and one lands on its spot ($C327).
+                local order = fl == 45 and { 0x2260, 0x2200, 0x21A0, 0x2160, 0x2120 }
+                              or fl == 57 and { 0x2100, 0x2220 } or { 0x2140, 0x21A0, 0x2200 }
+                local nxt
+                for _, b in ipairs(order) do
+                    for _, e in ipairs(state.entities) do if e.base == b then nxt = e break end end
+                    if nxt then break end
+                end
+                -- Lizard Man: leave the treasure and clear the floor rather than lose the fight
+                if nxt and nxt.type == 0x27 and not can_beat(state, nxt) then nxt = nil end
+                -- F57's $2100 (type $25) shows itself only while Gil, without the Key, stands on the Door tile
+                -- ($EBF2); strike it, never touch it (touching overwrites the Rod, $EC52)
+                if nxt and nxt.base == 0x2100 and fl == 57 and not bot.f57_door then
+                    if state.gil.x == state.door.x and state.gil.y == state.door.y then bot.f57_door = true
+                    elseif not state.key.collected then
+                        bot.goal_label = "Stand on Door Tile"
+                        return maze.world_to_cell(state.door.x, state.door.y)
+                    end
+                end
+                -- F59 Druaga form 2 ($E402): four parts ($2200-$2260) land 48-72px from Gil, flash, turn solid, fade.
+                -- Touching one before the fade kills ($E550/$E60B): close in but stop short of them until the solid
+                -- phase has passed, then strike $2200 while they fade ($E64F checks the sword, not contact)
+                if fl == 59 then for _, e in ipairs(state.entities) do if e.base == 0x2200 and e.hp > 0 then bot.dru_up = true end end end
+                local dru_later = fl == 59 and nxt and nxt.base == 0x2200 and nxt.hp == 0 and bot.dru_up
+                if dru_later then
+                    local parts = {}
+                    for _, e in ipairs(state.entities) do
+                        if e.base >= 0x2200 and e.base <= 0x2260 then parts[#parts + 1] = e end
+                    end
+                    local solid = parts[2] and parts[2].collidable
+                    if nxt.x ~= bot.dru_x or nxt.y ~= bot.dru_y then bot.dru_faded, bot.dru_x, bot.dru_y = false, nxt.x, nxt.y end
+                    if solid then bot.dru_seen_solid = true elseif bot.dru_seen_solid then bot.dru_faded, bot.dru_seen_solid = true, false end
+                    -- timer 0 = waiting to respawn the parts, which needs Gil on a grid point ($A399): keep moving
+                    if not bot.dru_faded and nxt.timer > 0 then
+                        for _, e in ipairs(parts) do
+                            if math.abs(e.x - state.gil.x) + math.abs(e.y - state.gil.y) <= 30 then
+                                bot.goal_label = "Wait Out Druaga's Parts"
+                                return nil, nil, "HOLD"
+                            end
+                        end
+                    end
+                end
+                if nxt and (nxt.collidable or (fl == 57 and bot.f57_door) or dru_later) then -- not out yet: go on to the Key
+                    local tc, tr = maze.world_to_cell(nxt.x, nxt.y)
+                    bot.goal_label = string.format("Kill $%04X In Order", nxt.base)
+                    return tc, tr, nxt
+                end
+            elseif fl == 48 and inv.rod == 1 then
+                -- Red Crystal Rod ($F830): stand in all 4 corner cells; $1028 gets bit 1/2/4/8 per corner
+                local corners = { { 0, 0, 1 }, { 17, 0, 2 }, { 0, 8, 4 }, { 17, 8, 8 } }
+                local sc, sr = maze.world_to_cell(state.gil.x, state.gil.y)
+                local best, bd = nil, 1e9
+                for _, c in ipairs(corners) do
+                    local d = math.abs(c[1] - sc) + math.abs(c[2] - sr)
+                    if (state.treasure_prog & c[3]) == 0 and d < bd then best, bd = c, d end
+                end
+                if best then
+                    bot.goal_label = "Visit Corners"
+                    return best[1], best[2], nil
+                end
+            elseif fl == 52 and inv.armor == 1 then
+                -- Hyper Armor ($F94A): break 4 interior walls with the Mattock on this floor ($A9B7 counts them)
+                bot.goal_label = "Break Walls (" .. state.treasure_prog .. "/4)"
+                local k = state.key.collected and state.door or state.key
+                local gc, gr = maze.world_to_cell(k.x, k.y)
+                return gc, gr, "BREAK_INNER"
+            elseif fl == 58 and inv.rod == 2 then
+                -- Blue Crystal Rod ($F9DC): stand at (192,168), (192,24), (192,96) in that order
+                local gc, gr, h = walk({ { 192, 168 }, { 192, 24 }, { 192, 96 } }, "Rod Path")
+                if gc then return gc, gr, h end
+            elseif fl == 60 then
+                -- Ending (type $1E at $8060): stand on slot $2120's spot with the sword sheathed, then (192,168) and
+                -- (192,24) facing down, (336,96), (408,96), (216,96) (Rods used up) and (192,96) facing down
+                local sx, sy = 0, 96
+                for _, e in ipairs(state.entities) do if e.base == 0x2120 then sx, sy = e.x, e.y end end
+                local gc, gr, h = walk({ { sx, sy }, { 192, 168, 2 }, { 192, 24, 2 }, { 336, 96 }, { 408, 96 },
+                                         { 216, 96 }, { 192, 96, 2 } }, "Rescue Ki")
+                if gc then return gc, gr, h end
             end
         end
 
@@ -334,7 +507,27 @@ function M.create()
         local gc, gr, hunt = pick_goal(state, tinfo)
 
         -- Universal Shield-Block Reflex: if a spell is flying straight at Gil, sheathe & face into it!
-        local block_opp, sp, sd = incoming_spell_face_dir(state)
+        -- a drawn sword needs ~13 frames to sheathe into a front shield ($15EC 13 -> 10): look further ahead
+        local swd = read_u8(0x15EC)
+        local block_opp, sp, sd = incoming_spell_face_dir(state, (swd <= 1 or (swd >= 10 and swd <= 12)) and 72 or 100)
+        -- F38 item ($B91A): block a spell on the side shield, i.e. sword drawn so the shield faces dir-1 ($A911).
+        -- Only when Gil already faces the right way or a wall lets him turn without leaving the spell's lane.
+        local function side_block(face, dist)
+            if state.floor ~= 38 or state.inv.rod ~= 0 then return false end
+            -- side shield at $15EC 4-7 and 13; drawing from sheathed takes too long for a near spell
+            if not (swd == 13 or (swd >= 4 and swd <= 7)) and dist < 72 then return false end
+            local want = (face + 1) % 4
+            if state.gil.dir == want then out.btn1 = 1 return true end
+            if gx % 24 == 0 and gy % 24 == 0 and (maze.cell_open_mask(read_u8, sc, sr) & DIRS[want + 1].bit) == 0 then
+                out[DIR_NAME[want]], out.btn1 = 1, 1
+                return true
+            end
+            return false
+        end
+        if block_opp ~= nil and side_block(block_opp, sd) then
+            bot.goal_label = "Side Block"
+            return out
+        end
         if block_opp ~= nil then
             out.btn1 = 0
             -- Gil only turns on a grid line (24px). Off it, reach the line first if the spell (4px/f) is slower to
@@ -367,8 +560,37 @@ function M.create()
             if best then
                 -- Sheathed and facing it; only press toward it to turn, never walk into it
                 bot.goal_label = "Shield vs Cast"
+                if side_block(bdir, 1e9) then return out end
                 if state.gil.dir ~= bdir or bd > 48 then out[DIR_NAME[bdir]] = 1 end
                 return out
+            end
+        end
+
+        -- Treasure actions that need exact input rather than a route
+        if hunt == "HOLD" then
+            out.btn1 = 1
+            return out
+        elseif hunt == "SWING" and gx == state.chest.x and gy == state.chest.y then
+            out.btn1 = (state.frame_cnt % 64 < 4) and 1 or 0 -- a tap runs the draw through $15EC == 6
+            return out
+        elseif hunt == "FACE" and gx == gc * 24 and gy == gr * 24 then
+            -- On the point but facing wrong: turn in place if that side is a wall, else walk in from behind
+            local want = bot.walk_dir
+            if (maze.cell_open_mask(read_u8, sc, sr) & DIRS[want + 1].bit) == 0 then out[DIR_NAME[want]] = 1
+            else bot.face_pre = true end
+            return out
+        elseif hunt == "ROTATE" then
+            out[DIR_NAME[(state.frame_cnt // 4) % 4]] = 1 -- up, right, down, left ($1012 bits 1, 2, 4, 8)
+            return out
+        elseif hunt == "BREAK_INNER" and gx % 24 == 0 and gy % 24 == 0 then
+            -- face a closed interior wall of this cell and tap (outer walls would destroy the Mattock, $A968)
+            local mask = maze.cell_open_mask(read_u8, sc, sr)
+            for _, w in ipairs({ { 1, sr > 0, "up" }, { 2, sc > 0, "right" }, { 4, sr < 8, "down" }, { 8, sc < 17, "left" } }) do
+                if w[2] and (mask & w[1]) == 0 then
+                    if state.gil.dir ~= DIR_OF[w[3]] then out[w[3]] = 1
+                    else out.btn1 = (state.frame_cnt % 10 < 5) and 1 or 0 end
+                    return out
+                end
             end
         end
 
@@ -434,8 +656,10 @@ function M.create()
         end
 
         -- Single-pass Sword / Shield check (zero per-frame closures)
-        local spell_dist, enemy_dist, caster, ambush = 1e9, 1e9, false, false
+        local spell_dist, enemy_dist, caster, ambush, mages = 1e9, 1e9, false, false, false
+        if type(hunt) == "table" then enemy_dist = math.abs(hunt.x - gx) + math.abs(hunt.y - gy) end
         for _, e in ipairs(state.entities) do
+            mages = mages or CASTER[e.type] or false
             -- An invisible caster reappears where listed and casts at once; a sword draw (~60f, shield to the
             -- side) must not overlap that
             if not e.collidable and CASTER[e.type] and aims_at(e, gx, gy)
@@ -458,22 +682,35 @@ function M.create()
         -- Sword only between casts ($1001 40..199), with no spell nearby: it takes ~32 frames to sheathe
         -- back to a front shield before the next wrap
         -- (only matters while a caster is alive; otherwise just keep it sheathed near spells)
-        local sword_ok = spell_dist >= 48 and not ambush and (not caster or (fc >= 40 and fc < 200 and spell_dist >= 96))
+        -- (a melee enemy closing in beats the cast window: a sheathed touch drops Gil to 1 vitality, $BFA5)
+        local sword_ok = spell_dist >= 48 and not ambush
+                         and (not caster or enemy_dist <= 40 or (fc >= 40 and fc < 200 and spell_dist >= 96))
         -- a draw goes live ~30 frames after the press, so start it before Gil walks into contact
-        out.btn1 = (sword_ok and enemy_dist <= 72) and 1 or 0
+        -- (casters on the floor teleport in and cast at once: shorten that shield-less draw window)
+        out.btn1 = (sword_ok and enemy_dist <= (mages and 40 or 72)) and 1 or 0
 
         -- Slime/caster within 40px: touching it without a live sword hitbox is death (knights etc. just trade
         -- hits). Hold the sword and cancel any step toward it until the sword is live; then step in to kill it.
         for _, e in ipairs(state.entities) do
-            if e.collidable and (CASTER[e.type] or SLIME[e.type]) then
+            -- (the hunted target too: Druaga & co. drop Gil to 1 vitality on a sheathed touch, $E2D0)
+            local hunted = type(hunt) == "table" and e.base == hunt.base
+            if hunted or (e.collidable and (CASTER[e.type] or SLIME[e.type])) then
                 local dx, dy = e.x - gx, e.y - gy
-                if math.abs(dx) + math.abs(dy) <= 40 then
-                    out.btn1 = sword_ok and 1 or 0
+                local d = math.abs(dx) + math.abs(dy)
+                if d <= 40 then
+                    out.btn1 = (sword_ok or hunted) and 1 or 0
                     local toward = (math.abs(dx) >= math.abs(dy)) and ((dx < 0) and "right" or "left")
                                    or ((dy < 0) and "up" or "down")
+                    -- overlapping: the sign flips as the two cross, so keep pushing the way Gil already faces
+                    if d <= 6 then toward = DIR_NAME[state.gil.dir] end
+                    -- A slime kills on contact before the sword check ($B191 runs ahead of $AF32) and hops 8px at a
+                    -- time. Walk in only while it idles long enough (timer > 17 = idle countdown); else wait 16px+
+                    -- out in its lane so the hop lands in sword reach (sword tip +3px, hit within 8px).
+                    local wait = SLIME[e.type] and d >= 16 and math.min(math.abs(dx), math.abs(dy)) <= 2
+                                 and state.gil.dir == DIR_OF[toward] and not (e.timer > 17 and e.timer + 16 > 2 * (d - 10) + 6)
                     if state.gil.sword_active then
                         out.up, out.down, out.left, out.right = 0, 0, 0, 0
-                        out[toward] = 1
+                        if not wait then out[toward] = 1 end
                     else
                         out[toward] = 0
                     end

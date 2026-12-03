@@ -18,12 +18,12 @@ def u16(addr):
     o = addr - 0x8000
     return (rom[o] << 8) | rom[o + 1]
 
-# Print compact summary of F01-F20 first to verify pattern, plus all RAM vars touched across all 60 floors
+# Print each floor routine (env FROM..TO, 0-based), plus all RAM vars touched across them
 all_ram = set()
 fns = [u16(0x83A1 + fl * 2) for fl in range(60)]
 sorted_unique = sorted(set(fns))
 
-for fl in range(60):
+for fl in range(int(os.getenv("FROM", "0")), int(os.getenv("TO", "60"))):
     start = fns[fl]
     # Find end = next unique function start or RTS
     idx = addr_to_idx.get(start)
@@ -43,10 +43,9 @@ for fl in range(60):
         if "\tRTS" in l or "  RTS" in l:
             # keep going only if there's another branch target before next fn
             pass
-    if fl < 15:
-        print(f"\n=== F{fl+1:02d} (${start:04X}) ===")
-        for c in chunk[:28]:
-            print(" ", c)
+    print(f"\n=== F{fl+1:02d} (${start:04X}) ===")
+    for c in chunk:
+        print(" ", c)
 
 print("\n=== ALL RAM ADDRS TOUCHED IN 60-FLOOR TREASURE ROUTINES ===")
 print(" ", ", ".join("$" + a for a in sorted(all_ram)))
