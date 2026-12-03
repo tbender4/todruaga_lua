@@ -59,6 +59,38 @@ mame todruaga -autoboot_script lua/todruaga_bot.lua
 
 Press **`B`** at any time to toggle auto-play on/off and take over manually.
 
+### What it plays like
+
+It presses only what a person could: no frame-perfect tricks, no RNG manipulation. It does read the game's RAM, so it knows things a player has to learn or guess (enemy timers, which Druaga piece is real).
+
+- **Fights only what it can win.** Slimes kill on contact before the sword is checked, so it waits for them to hop into sword reach. It won't trade blows with a Lizard Man it can't outlast.
+- **Shield first near casters.** A sword draw leaves Gil without a front shield for about a second, so on mage floors it draws late and turns into incoming spells.
+- **Watches the clock.** Each floor has about 67 seconds before unkillable wisps appear. It drops a treasure hunt when there is no longer time for the treasure, the Key and the Door.
+- **Goes for treasures.** Floor-by-floor logic for the treasure conditions it can handle (taken on 19 of 56 treasure floors so far), decoded from the ROM. Each rule's ROM address is in a comment next to it.
+
+### How well
+
+| Test | Result |
+| :--- | :--- |
+| Whole game from F1, 16 seeds | best floor F5–F9, average F6.8 |
+| Single-floor test (gear given), 8 seeds × 60 floors | 305 / 480 cleared |
+| F60 ending (Ki rescue), 8 seeds | 8 / 8 |
+
+Not solved yet: F59 Druaga (0 / 8), and the Lizard Man fights on F45 and F57 that the Excalibur and Ruby Mace depend on.
+
+### Testing
+
+Set `MAME` to your mame.exe first, e.g. `export MAME=/c/mame/mame.exe`. For the one-run commands, add `-rompath <dir with todruaga.zip> -video none -sound none -nothrottle` to run headless at full speed.
+
+```bash
+tools/bot_floors.sh 1 60              # each floor once, results in floor order
+SEEDS=8 tools/bot_floors.sh 1 60      # 8 runs per floor with different RNG
+FLOOR=6 DELAY=35 TRACE=2700-2784 "$MAME" todruaga -autoboot_script tools/bot_floor_test.lua   # one run, per-frame trace
+FULL=1 DELAY=0 "$MAME" todruaga -autoboot_script tools/bot_floor_test.lua                      # whole game, logs each death
+```
+
+Each run prints one `RESULT` line: how it ended (`CLEAR`, `DEATH`, `TIMEOUT`, `STALL`; `GAMEOVER` with `FULL=1`), whether the treasure was taken, and the bot's goals in order.
+
 ---
 
 ## Repo Layout
