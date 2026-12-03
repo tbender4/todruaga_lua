@@ -14,9 +14,9 @@ Built for learning the game's hidden mechanics and 60-floor treasure conditions.
 
 What it draws:
 - **Hitboxes:** Gil body, active sword, shield guard box by shield tier, enemies, spells, and invisible Ghosts.
-- **Hazard timers:** Dragon/Quox fire-breath danger lanes + 32-frame warmup bars, Sorcerer fire-pillar countdown bars, Wizard/Druid/Mage/Sorcerer teleport bars, and a white wizard cast clock above Gil (every visible wizard casts when the 0-255 timer wraps to 0).
+- **Hazard timers:** Dragon/Quox fire-breath 32-frame warmup bars, faint spell lanes showing where each caster (Mages, Wizards, Druids, Sorcerers, their Ghosts, casting Slimes, Druaga) is facing and would shoot, Sorcerer fire-pillar countdown bars, Wizard/Druid/Mage/Sorcerer teleport bars, and a white wizard cast clock above Gil (every visible wizard casts when the 0-255 timer wraps to 0).
 - **Key / Door / Chest indicators:** Spawn-tile box (`□`, turns gold when spawned), highlights for invisible Doors (F29+) and Keys (F35+), and color-coded screen-edge ticks when off-screen.
-- **Status & 60F Treasure Guide:** `V`itality / `M`attock / `E`nemies left and the 0-255 timer in the top-right, and a 1-line floor treasure tracker on the bottom purple border. Press **`G`** in a 4:3 (or wider) MAME window to use the left/right side margins instead; that mode also lists the enemies left on the floor by type.
+- **Status & 60F Treasure Guide:** `V`itality / `M`attock / `E`nemies left and the 0-255 timer in the top-right, and a 1-line floor treasure tracker on the bottom purple border. Press **`G`** in a 4:3 (or wider) MAME window to use the left/right side margins instead: status, gear and hotkeys on the left; treasure guide, enemies left by type and a live minimap on the right. The minimap draws the whole floor's maze, the part on screen, Gil, Key, Door, chest, enemies, and the exact spots the F30/F53/F54/F58 treasures need (also boxed in cyan on the playfield).
 
 ### Running the HUD
 
@@ -32,6 +32,8 @@ mame todruaga -autoboot_script lua/todruaga_hud.lua
 
 ### MAME Hotkeys
 
+Toggles survive a machine reset (`F3`).
+
 | Key | Action |
 | :-: | :--- |
 | `O` | Master HUD on/off |
@@ -41,6 +43,7 @@ mame todruaga -autoboot_script lua/todruaga_hud.lua
 | `K` | Key / Door / Chest indicators |
 | `L` | Overhead HP / Vitality bars |
 | `U` | Floor treasure guide |
+| `M` | Music (BGM) on/off; sound effects stay on |
 
 ---
 

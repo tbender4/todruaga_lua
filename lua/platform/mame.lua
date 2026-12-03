@@ -7,6 +7,7 @@
 --       Mode B ("side"):   Optional widescreen side-panel gadget screen (left/right bezel margins)
 
 local maze = require("lua.core.maze")
+local ENEMY_NAMES = require("lua.core.mem").ENEMY_NAMES
 
 local M = {}
 
@@ -29,6 +30,14 @@ function M.create()
     function plat.read_u8(addr)
         return mem:read_u8(addr)
     end
+
+    -- MAME reruns the autoboot script on every reset (F3) but keeps the old copy's frame callbacks running,
+    -- and that copy no longer sees the hotkeys: only the newest copy may act. A hard reset also frees this
+    -- machine (and frames run before the rerun), so a copy whose machine stopped must not touch it again.
+    _G.DRUAGA_GEN = (_G.DRUAGA_GEN or 0) + 1
+    local gen, stopped = _G.DRUAGA_GEN, false
+    plat.stop_sub = emu.add_machine_stop_notifier(function() stopped = true end) -- kept: dropping it unsubscribes
+    function plat.stale() return stopped or gen ~= _G.DRUAGA_GEN end
 
     -- Draw box in portrait (224x288) playfield space onto rotated MAME :screen (288x224)
     local function clamp(v, lo, hi)
@@ -60,9 +69,9 @@ function M.create()
         if win_aspect > game_aspect + 0.05 then
             local gw = game_aspect / win_aspect
             local x0 = (1.0 - gw) * 0.5
-            return x0, 0.0, x0 + gw, 1.0, true -- has side margins!
+            return x0, 0.0, x0 + gw, 1.0, true, win_aspect -- has side margins!
         else
-            return 0.0, 0.0, 1.0, 1.0, false
+            return 0.0, 0.0, 1.0, 1.0, false, win_aspect
         end
     end
 
@@ -82,7 +91,7 @@ function M.create()
     -- Render upright text HUD via MAME `ui_container` (Mode A: inside | Mode B: side-panel)
     function plat.draw_panels(state, cfg, tinfo)
         if not ui or not state.in_game then return end
-        local gx0, gy0, gx1, gy1, has_sides = get_game_rect()
+        local gx0, gy0, gx1, gy1, has_sides, win_aspect = get_game_rect()
         local gw = gx1 - gx0
         local gh = gy1 - gy0
 
@@ -111,10 +120,20 @@ function M.create()
             ui:draw_text(lx, y, "-- GEAR --", 0xFF40FFFF) ; y = y + dy
             ui:draw_text(lx, y, string.format("Sw%d Sh%d Ar%d Hm%d", inv.sword, inv.shield, inv.armor, inv.helmet), 0xFFCCCCCC) ; y = y + dy
             ui:draw_text(lx, y, string.format("Mt%d Cn%d Nk%d Rg%d", inv.mattock, inv.candle, inv.necklace, inv.ring), 0xFFCCCCCC) ; y = y + dy * 1.2
-            ui:draw_text(lx, y, string.format("-- ENEMIES %d --", state.enemy_total), 0xFF40FFFF) ; y = y + dy
-            for _, e in ipairs(state.enemies) do
-                ui:draw_text(lx, y, string.format("%-14s%d", e.name, e.n), 0xFFFF9090) ; y = y + dy * 0.9
+            ui:draw_text(lx, y, "-- KEYS --", 0xFF40FFFF) ; y = y + dy
+            local function row(k, name, on)
+                ui:draw_text(lx, y, string.format("[%s] %-7s %s", k, name, on and "ON" or "--"),
+                    on and 0xFF80FF80 or 0xFF808080)
+                y = y + dy * 0.9
             end
+            row("H", "Hitbox",  cfg.hitboxes)
+            row("J", "Hazard",  cfg.hazards)
+            row("K", "Objects", cfg.indicators)
+            row("L", "HP Bars", cfg.hp_bars)
+            row("U", "Guide",   cfg.treasure_ui)
+            row("M", "Music",   not cfg.bgm_off)
+            row("G", "4:3 HUD", true)
+            row("O", "Master",  cfg.enabled)
 
             -- RIGHT MARGIN: 60-Floor Treasure Guide + Compact Layer Toggles
             local rx0, rx1 = gx1 + 0.008, 0.992
@@ -143,19 +162,54 @@ function M.create()
                 end
             end
             y = y + dy * 0.4
-            ui:draw_text(rx, y, "-- KEYS --", 0xFF40FFFF) ; y = y + dy
-            local function row(k, name, on)
-                ui:draw_text(rx, y, string.format("[%s] %-7s %s", k, name, on and "ON" or "--"),
-                    on and 0xFF80FF80 or 0xFF808080)
-                y = y + dy * 0.9
+            ui:draw_text(rx, y, string.format("-- ENEMIES %d --", state.enemy_total), 0xFF40FFFF) ; y = y + dy
+            for _, e in ipairs(state.enemies) do
+                ui:draw_text(rx, y, string.format("%-14s%d", e.name, e.n), 0xFFFF9090) ; y = y + dy * 0.9
             end
-            row("H", "Hitbox",  cfg.hitboxes)
-            row("J", "Hazard",  cfg.hazards)
-            row("K", "Objects", cfg.indicators)
-            row("L", "HP Bars", cfg.hp_bars)
-            row("U", "Guide",   cfg.treasure_ui)
-            row("G", "4:3 HUD", true)
-            row("O", "Master",  cfg.enabled)
+
+            -- MINIMAP: the live 18x9 maze from Video RAM, the visible window, and what to walk to
+            local my = 0.74
+            local cw = math.min((rx1 - rx0) / 18, (0.98 - my) / 9 / win_aspect) -- fit above the bottom edge
+            local ch = cw * win_aspect -- square cells on screen
+            local mx = rx0
+            ui:draw_box(mx - 0.004, my - 0.004 * win_aspect, mx + 18 * cw + 0.004, my + 9 * ch + 0.004 * win_aspect, 0xFF406080, 0xE0401818)
+            local function wx_to_x(wx) return mx + (17.5 - wx / 24) * cw end -- world x grows leftward
+            local function wy_to_y(wy) return my + (wy / 24 + 0.5) * ch end
+            local scroll = state.scroll_x -- shade the part of the maze on screen
+            ui:draw_box(math.max(mx, wx_to_x(scroll + 195)), my, math.min(mx + 18 * cw, wx_to_x(scroll - 28)), my + 9 * ch,
+                0xFFFFFFFF, 0x30FFFFFF)
+            local wall = 0xFFA8A8D8
+            for col = 0, 17 do
+                local x = mx + (17 - col) * cw
+                for r = 0, 8 do
+                    local y0 = my + r * ch
+                    local m = maze.cell_open_mask(plat.read_u8, col, r)
+                    if m & 1 == 0 then ui:draw_line(x, y0, x + cw, y0, wall) end
+                    if m & 4 == 0 then ui:draw_line(x, y0 + ch, x + cw, y0 + ch, wall) end
+                    if m & 8 == 0 then ui:draw_line(x, y0, x, y0 + ch, wall) end
+                    if m & 2 == 0 then ui:draw_line(x + cw, y0, x + cw, y0 + ch, wall) end
+                end
+            end
+            local function dot(wx, wy, color, half)
+                local x, y = wx_to_x(wx), wy_to_y(wy)
+                ui:draw_box(x - cw * half, y - ch * half, x + cw * half, y + ch * half, color, color)
+            end
+            for _, e in ipairs(state.entities) do
+                if ENEMY_NAMES[e.type] then dot(e.x, e.y, 0xFFFF4040, 0.2) end
+            end
+            if not state.door.open then dot(state.door.x, state.door.y, 0xFFFF7820, 0.3) end
+            if not state.key.collected then dot(state.key.x, state.key.y, 0xFFFFE800, 0.3) end
+            if tinfo and (tinfo.status == "ACTIVE" or tinfo.status == "SPAWNED") then
+                dot(state.chest.x, state.chest.y, tinfo.tag == "AVOID" and 0xFFFF4040 or 0xFFFFD800, 0.25)
+            end
+            if tinfo and tinfo.points and tinfo.status == "ACTIVE" then
+                for _, pt in ipairs(tinfo.points) do
+                    local x, y = wx_to_x(pt[1]), wy_to_y(pt[2])
+                    ui:draw_box(x - cw * 0.45, y - ch * 0.45, x + cw * 0.45, y + ch * 0.45, 0xFF40E0FF, 0x6040E0FF)
+                    ui:draw_text(x + cw * 0.5, y - dy * 0.5, pt[3], 0xFF40E0FF)
+                end
+            end
+            dot(state.gil.x, state.gil.y, 0xFF40FF60, 0.35)
             return
         end
 
@@ -189,7 +243,14 @@ function M.create()
         return key_codes[token]
     end
 
+    local bgm_saved = {}
+    -- The boot self-test (first ~6s) writes and reads back the sound RAM ($D40E) and fills all RAM with $01,
+    -- so $1016 can't tell it from play: leave the music flags alone that long after power-on or a reset
+    local since_reset = 0
+    plat.reset_sub = emu.add_machine_reset_notifier(function() since_reset = 0 end)
     function plat.poll_hotkeys(cfg)
+        since_reset = since_reset + 1
+        local playing = since_reset > 360 and mem:read_u8(0x1016) == 1
         if inp:code_pressed_once(get_code("KEYCODE_O")) then cfg.enabled     = not cfg.enabled end
         if inp:code_pressed_once(get_code("KEYCODE_H")) then cfg.hitboxes    = not cfg.hitboxes end
         if inp:code_pressed_once(get_code("KEYCODE_J")) then cfg.hazards     = not cfg.hazards end
@@ -198,6 +259,24 @@ function M.create()
         if inp:code_pressed_once(get_code("KEYCODE_U")) then cfg.treasure_ui = not cfg.treasure_ui end
         if inp:code_pressed_once(get_code("KEYCODE_G")) then
             cfg.panel_mode = (cfg.panel_mode == "inside") and "side" or "inside"
+        end
+        if inp:code_pressed_once(get_code("KEYCODE_M")) then
+            cfg.bgm_off = not cfg.bgm_off
+            if not cfg.bgm_off then
+                -- resume the floor's music, but only mid-floor: the game clears these at death/floor end ($AD57, $AE2A)
+                if playing and mem:read_u8(0x1017) == 1 then
+                    for a, v in pairs(bgm_saved) do mem:write_u8(a, v) end
+                end
+                bgm_saved = {}
+            end
+        end
+        -- $4044-$4047: the sound CPU loops music while these are set; sound effects use the other $4040-$405F
+        -- flags. The game never reads them back, so clearing them only mutes.
+        if cfg.bgm_off and playing then
+            for a = 0x4044, 0x4047 do
+                local v = mem:read_u8(a)
+                if v ~= 0 then bgm_saved[a] = v ; mem:write_u8(a, 0) end
+            end
         end
     end
 

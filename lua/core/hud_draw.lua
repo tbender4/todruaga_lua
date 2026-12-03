@@ -12,6 +12,11 @@ local M = {}
 local DIR_DX = { [0] = 0, [1] = 1, [2] = 0, [3] = -1 }
 local DIR_DY = { [0] = -1, [1] = 0, [2] = 1, [3] = 0 }
 
+-- Enemies whose main action is a spell: Mage, Sorcerer, Wizard, Druid, their Ghosts, the casting Slimes
+-- (Red, Blue, Dark Green, Dark Yellow) and Druaga ($23)
+local CASTER = { [0x0D] = true, [0x0E] = true, [0x10] = true, [0x11] = true, [0x13] = true, [0x29] = true,
+                 [0x2A] = true, [0x08] = true, [0x21] = true, [0x22] = true, [0x28] = true, [0x23] = true }
+
 local function hp_color(hp, max_hp)
     local ratio = (max_hp > 0) and (hp / max_hp) or 0
     if ratio > 0.5 then return 0xFF00E840 end     -- Green
@@ -78,6 +83,18 @@ function M.draw_playfield(plat, state, cfg, treasure_info)
             end
         end
 
+        -- Spots the floor's treasure condition needs (F30/F53/F54/F58): cyan box, off-screen edge tick
+        if treasure_info and treasure_info.points and treasure_info.status == "ACTIVE" then
+            for _, pt in ipairs(treasure_info.points) do
+                local qx, qy, qon = maze.world_to_portrait(pt[1], pt[2], scroll)
+                if qon then
+                    plat.draw_pbox(qx - 9, qy - 9, qx + 8, qy + 8, 0xFF40E0FF, 0x2040E0FF)
+                else
+                    draw_edge_indicator(plat, qx, qy, 0xFF40E0FF, 6)
+                end
+            end
+        end
+
         -- Door indicator (off-screen edge tick, plus on-screen highlight if invisible on F29+)
         if not state.door.open and state.floor < 60 then
             local dx, dy, don = maze.world_to_portrait(state.door.x, state.door.y, scroll)
@@ -95,23 +112,16 @@ function M.draw_playfield(plat, state, cfg, treasure_info)
 
         -- Hazard Timers & Danger Lanes (Fire Pillars, Quox/Dragon Fire Breath, Spells)
         if cfg.hazards then
+            if CASTER[e.type] and DIR_DX[e.dir] then
+                -- Faint lane where its spell would fly: spells ignore walls and stop at the maze edge ($B8DE)
+                local x0, y0, x1, y1 = ex - 8, ey - 8, ex + 7, ey + 7
+                local d = e.dir
+                if d == 0 then y0 = 44 - 8 elseif d == 2 then y1 = 236 + 7
+                elseif d == 1 then x1 = 195 + scroll + 7 else x0 = 195 - (0x198 - scroll) - 8 end
+                plat.draw_pbox(x0, math.max(24, y0), x1, math.min(264, y1), 0x00000000, 0x30FFFFFF)
+            end
             if e.type == 0x18 then
-                -- Dragon / Quox Fire Breath: translucent danger beam along facing direction!
-                local dx = DIR_DX[e.dir] or 0
-                local dy = DIR_DY[e.dir] or 0
-                local len = 96 -- 4 tiles
-                local x0, y0 = ex - 6, ey - 6
-                local x1, y1 = ex + 6, ey + 6
-                if dx > 0 then x1 = ex + len elseif dx < 0 then x0 = ex - len end
-                if dy > 0 then y1 = ey + len elseif dy < 0 then y0 = ey - len end
-                -- Clamp to visible playfield
-                x0 = math.max(8, math.min(216, x0))
-                x1 = math.max(8, math.min(216, x1))
-                y0 = math.max(24, math.min(264, y0))
-                y1 = math.max(24, math.min(264, y1))
-                local fill = (e.timer > 0) and 0x55FFB000 or 0x70FF4000
-                plat.draw_pbox(x0, y0, x1, y1, 0xAAFF9000, fill)
-                -- Warmup countdown bar (32 -> 0 frames)
+                -- Dragon / Quox fire breath warmup countdown bar (32 -> 0 frames)
                 if eon and e.timer > 0 then
                     draw_hp_bar(plat, ex, ey, e.timer, 32, 14)
                 end
@@ -124,11 +134,6 @@ function M.draw_playfield(plat, state, cfg, treasure_info)
                 if e.timer > 0 then
                     draw_bar(plat, ex, ey, e.timer, 128, 14, 0xFF40E0FF)
                 end
-            elseif (e.type == 0x0A or e.type == 0x0B or e.type == 0x0F) and eon then
-                -- Magic Spell bolt: short danger vector line
-                local dx = (DIR_DX[e.dir] or 0) * 24
-                local dy = (DIR_DY[e.dir] or 0) * 24
-                plat.draw_pline(ex, ey, ex + dx, ey + dy, 0xCCFF80FF)
             end
         end
 

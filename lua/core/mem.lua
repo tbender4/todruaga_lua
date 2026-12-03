@@ -28,7 +28,7 @@ M.ENEMY_NAMES = {
     [0x0D] = "Mage",          [0x0E] = "Sorcerer",      [0x10] = "Wizard",        [0x11] = "Druid",
     [0x13] = "Mage Ghost",    [0x29] = "Druid Ghost",   [0x2A] = "Wizard Ghost",
     [0x20] = "Blue Knight",   [0x15] = "Black Knight",  [0x16] = "Mirror Knight",
-    [0x1C] = "Hyper Knight",  [0x1B] = "Red Knight",    [0x27] = "Lizard Man",    [0x23] = "Fast Knight", -- F59, 96 HP
+    [0x1C] = "Hyper Knight",  [0x1B] = "Red Knight",    [0x27] = "Lizard Man",    [0x23] = "Druaga",       -- F59, 96 HP
     [0x17] = "Quox",          [0x2D] = "Silver Dragon", [0x2E] = "Black Dragon",
     [0x26] = "Green Roper",   [0x2B] = "Red Roper",     [0x2C] = "Blue Roper",
 }

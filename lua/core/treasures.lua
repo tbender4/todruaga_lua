@@ -7,67 +7,71 @@ local M = {}
 M.FLOORS = {
     [1]  = { item="Copper Mattock",      tag="KEY",   hint="Kill 3 Green Slimes" },
     [2]  = { item="Jet Boots",           tag="KEY",   hint="Kill 2 Black Slimes" },
-    [3]  = { item="Potion of Healing",   tag="OPT",   hint="Kill the Blue Knight" },
+    [3]  = { item="Potion of Healing",   tag="KEY",   hint="Kill the Blue Knight" },
     [4]  = { item="Chime",               tag="OPT",   hint="Walk over closed Door before Key" },
     [5]  = { item="White Sword",         tag="KEY",   hint="Block 3 Magician spells with shield" },
-    [6]  = { item="Candle",              tag="KEY",   hint="Touch top wall, then move away" },
+    [6]  = { item="Candle",              tag="KEY",   hint="Touch top wall, then move down" },
     [7]  = { item="Silver Mattock",      tag="KEY",   hint="Break your Copper Mattock" },
-    [8]  = { item="Potion of Power",     tag="OPT",   hint="Draw sword off chest's row & col" },
-    [9]  = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID! (Top row X=C0 & D8)" },
+    [8]  = { item="Potion of Power",     tag="OPT",   hint="Draw sword off the chest's row & column" }, -- $EED6; +48 Vitality ($8465)
+    [9]  = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID!" },
     [10] = { item="Gauntlet",            tag="KEY",   hint="Block a Red Slime spell with shield" },
-    [11] = { item="Candle",              tag="OPT",   hint="Touch bottom wall, then move away" },
-    [12] = { item="Armor",               tag="OPT",   hint="Let a Druid appear on bottom row" },
+    [11] = { item="Candle",              tag="KEY",   hint="Touch bottom wall, then move up" },
+    [12] = { item="Armor",               tag="KEY",   hint="Let a Druid appear on bottom row" },
     [13] = { item="Red Line Shield",     tag="KEY",   hint="Touch closed Door, then kill all enemies" },
-    [14] = { item="Dragon Pot",          tag="OPT",   hint="Wait until TIME reaches 5000" },
-    [15] = { item="Green Necklace",      tag="OPT",   hint="Cross Green Knight without swinging" },
+    [14] = { item="Dragon Pot",          tag="AVOID", hint="AVOID!" },
+    [15] = { item="Green Necklace",      tag="KEY",   hint="Pass Blue Knight while just starting to swing your sword" },
     [16] = { item="Permanent Candle",    tag="KEY",   hint="Touch both left & right outer walls" },
-    [17] = { item="Potion of Death",     tag="AVOID", hint="AVOID! (Cross Ghost 3x)" },
+    [17] = { item="Lockpick Potion",     tag="KEY",   hint="Allow Mage Ghosts to teleport five times" },
     [18] = { item="Dragon Slayer",       tag="KEY",   hint="Wait ~10s without touching outer walls" },
-    [19] = { item="Book of Light",       tag="OPT",   hint="Open the Door" },
-    [20] = { item="Potion of Power",     tag="OPT",   hint="Open Door without killing enemies" },
-    [21] = { item="Green Ring",          tag="OPT",   hint="Stand still ~10s" },
-    [22] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID! (Cursed potion)" },
-    [23] = { item="Bible",               tag="OPT",   hint="Kill Wizard with specific facing" },
-    [24] = { item="Balance",             tag="OPT",   hint="Swing sword on start tile" },
+    [19] = { item="Book of Light",       tag="KEY",   hint="Open the Door and wait 1-3 seconds" },
+    [20] = { item="Potion of Power",     tag="OPT",   hint="Open the Door without killing any enemy" }, -- $F0F4; +48 Vitality
+    [21] = { item="Green Ring",          tag="KEY",   hint="Stand still for ~10s" },
+    [22] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID!" },
+    [23] = { item="Bible",               tag="KEY",   hint="Kill all Wizards without killing Blue Slimes" },
+    [24] = { item="Balance",             tag="KEY",   hint="Swing sword on start tile and let the animation complete" },
     [25] = { item="No Treasure",         tag="NONE",  hint="No chest on Floor 25" },
-    [26] = { item="Hyper Gauntlet",      tag="KEY",   hint="Touch all 4 outer walls" },
-    [27] = { item="Red Necklace",        tag="KEY",   hint="Kill both Red Slimes (fireproof!)" },
-    [28] = { item="Book of Gate Detect", tag="KEY",   hint="Reveals invisible Doors (F29+)" },
-    [29] = { item="Gold Mattock",        tag="KEY",   hint="Break Silver Mattock (infinite breaks!)" },
-    [30] = { item="Potion of Unlock",    tag="OPT",   hint="Walk required row/col pattern" },
-    [31] = { item="Pearl",               tag="KEY",   hint="Calms Dragons (press Up/wait at start)" },
-    [32] = { item="Balance",             tag="OPT",   hint="Swing sword facing wall" },
-    [33] = { item="Blue Line Shield",    tag="KEY",   hint="Walk along outer walls" },
-    [34] = { item="Book of Key Detect",  tag="KEY",   hint="Kill Dark/Silver Knight (F35+ Keys)" },
-    [35] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID! (Cursed potion)" },
-    [36] = { item="Balance",             tag="KEY",   hint="Touch Will-o'-Wisp with Ring" },
-    [37] = { item="Hyper Helmet",        tag="KEY",   hint="Doubles Vitality to 96!" },
-    [38] = { item="Green Crystal Rod",   tag="KEY",   hint="Required for 60F ending" },
-    [39] = { item="Red Ring",            tag="OPT",   hint="Walk top & bottom rows" },
-    [40] = { item="Potion of Cure",      tag="OPT",   hint="Survive Dragon fire" },
-    [41] = { item="Potion of Power",     tag="OPT",   hint="Kill Quox" },
-    [42] = { item="Balance",             tag="OPT",   hint="Reach target tile" },
-    [43] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID! (Cursed potion)" },
-    [44] = { item="Balance",             tag="OPT",   hint="Kill enemies in order" },
-    [45] = { item="Excalibur",           tag="KEY",   hint="Kill Knights in exact order" },
-    [46] = { item="Blue Necklace",       tag="KEY",   hint="Touch outer walls" },
-    [47] = { item="Potion of Death",     tag="AVOID", hint="AVOID! (Instant death)" },
-    [48] = { item="Red Crystal Rod",     tag="KEY",   hint="Required for 60F ending" },
-    [49] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID! (Cursed potion)" },
-    [50] = { item="Potion of Unlock",    tag="OPT",   hint="Kill target Knights" },
-    [51] = { item="Balance",             tag="OPT",   hint="Follow movement pattern" },
+    [26] = { item="Hyper Gauntlet",      tag="KEY",   hint="Kill 1 Druid and get Key" },
+    [27] = { item="Red Necklace",        tag="KEY",   hint="Walk over a Blue Will-O-Wisp" },
+    [28] = { item="Book of Gate Detect", tag="KEY",   hint="Don't get the key right away on this floor. Overlap the door with your sword drawn." },
+    [29] = { item="Gold Mattock",        tag="KEY",   hint="Break Silver Mattock" },
+    [30] = { item="Lockpick Potion",     tag="KEY",   hint="Walk at point A or B in a circle three times.",
+             points={ {0x060, 0x18, "A"}, {0x160, 0x18, "B"} } }, -- $F35E: step on/off 3x (x low byte $60)
+    [31] = { item="Pearl",               tag="KEY",   hint="Press Player 1 Start immediately" },
+    [32] = { item="Balance",             tag="KEY",   hint="Swing sword twice in quick succession" },
+    [33] = { item="Hyper Shield",        tag="KEY",   hint="Pass Silver Dragon" },
+    [34] = { item="Book of Key Detect",  tag="KEY",   hint="Kill the Mirror Knights (similar to Floor 3)" },
+    [35] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID!" },
+    [36] = { item="Balance",             tag="KEY",   hint="Pass through a flame from a Sorcerer" },
+    [37] = { item="Hyper Helmet",        tag="KEY",   hint="Pass Red Roper" },
+    [38] = { item="Green Crystal Rod",   tag="KEY",   hint="Block 1 Wizard Spell with your sword drawn" },
+    [39] = { item="Red Ring",            tag="KEY",   hint="Enter the combo: Upx2 Downx5" },
+    [40] = { item="Death Potion",        tag="AVOID", hint="AVOID!" },
+    [41] = { item="Cure Potion",         tag="AVOID", hint="AVOID!" },
+    [42] = { item="Sapphire Mace",       tag="AVOID", hint="AVOID!" },
+    [43] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID!" },
+    [44] = { item="Balance",             tag="KEY",   hint="Kill Druid, Mage, Sorcerer, Wizard in order" },
+    [45] = { item="Excalibur",           tag="KEY",   hint="Kill Lizard Man, Hyper Knight, Mirror Knight, Blue Knight in order" },
+    [46] = { item="Blue Necklace",       tag="KEY",   hint="Touch all four corners of the maze and return to the original place you touched" },
+    [47] = { item="Potion of Death",     tag="AVOID", hint="AVOID!" },
+    [48] = { item="Red Crystal Rod",     tag="KEY",   hint="Touch all four corners of the maze" },
+    [49] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID!" },
+    [50] = { item="Potion of Power",     tag="OPT",   hint="Touch all four outer walls" }, -- $F8CA; +48 Vitality
+    [51] = { item="Balance",             tag="KEY",   hint="Hold one direction for 9-10 seconds" },
     [52] = { item="Hyper Armor",         tag="KEY",   hint="Break 4 walls with Gold Mattock" },
-    [53] = { item="Potion of Death",     tag="AVOID", hint="AVOID! (Instant death)" },
-    [54] = { item="Blue Ring",           tag="KEY",   hint="Touch all 4 corners" },
-    [55] = { item="No Treasure",         tag="NONE",  hint="No chest on Floor 55" },
-    [56] = { item="Special",             tag="OPT",   hint="Endgame floor" },
-    [57] = { item="Ruby Mace",           tag="KEY",   hint="Defeat Succubus with sword drawn" },
-    [58] = { item="Blue Crystal Rod",    tag="KEY",   hint="Required for 60F ending" },
-    [59] = { item="Druaga Boss",         tag="NONE",  hint="Defeat Druaga (Ruby Mace + Excalibur)" },
+    [53] = { item="Lockpick Potion",     tag="KEY",   hint="Stand on Point A facing down",
+             points={ {0x0C0, 0xA8, "A"} } }, -- $F965: on this spot facing down
+    [54] = { item="Blue Ring",           tag="KEY",   hint="Face downwards at Point A",
+             points={ {0x0C0, 0x18, "A"} } }, -- $F98A: on this spot facing down
+    [55] = { item="No Treasure",         tag="NONE",  hint="AVOID!" },
+    [56] = { item="No Treasure",         tag="NONE",  hint="AVOID!" },
+    [57] = { item="Ruby Mace",           tag="KEY",   hint="Kill Lizard Man, pass through door without having key and kill Succubus" },
+    [58] = { item="Blue Crystal Rod",    tag="KEY",   hint="Walk downwards at points A, B, and C in order",
+             points={ {0x0C0, 0xA8, "A"}, {0x0C0, 0x18, "B"}, {0x0C0, 0x60, "C"} } }, -- $F9DC: in order, 2nd Rod held
+    [59] = { item="Druaga Boss",         tag="NONE",  hint="Defeat Druaga" },
     [60] = { item="Ishtar / Ki",         tag="NONE",  hint="Place Green, Red, Blue Crystal Rods" },
 }
 
--- Returns { item, tag, hint, status, progress }
+-- Returns { item, tag, hint, status, progress, points }
 -- status: "NONE" | "ACTIVE" | "SPAWNED" | "GOT" | "FAILED"
 function M.evaluate(state, read_u8)
     local fl = state.floor
@@ -78,6 +82,7 @@ function M.evaluate(state, read_u8)
         hint     = info.hint,
         status   = "ACTIVE",
         progress = "",
+        points   = info.points, -- { {world_x, world_y, label}, ... } spots the condition needs
     }
 
     if info.tag == "NONE" then
@@ -131,10 +136,12 @@ function M.evaluate(state, read_u8)
         else
             res.progress = string.format("Uses left: %d", state.mattock_uses)
         end
+    elseif fl == 58 and state.inv.rod < 2 then
+        res.status = "FAILED" -- $F9DC gives up on the floor without the 2nd Crystal Rod
+        res.progress = "Needs 2nd Crystal Rod"
     elseif fl == 8 then
-        local off_r = (state.gil.y ~= state.chest.y)
-        local off_c = (state.gil.x ~= state.chest.x)
-        res.progress = (off_r and off_c) and "Safe! Draw sword" or "Move off chest row/col"
+        local off = state.gil.y ~= state.chest.y and state.gil.x ~= state.chest.x
+        res.progress = off and "Safe! Draw sword" or "Move off chest row/col"
     elseif fl == 10 then
         res.progress = string.format("Blocked: %d/1", state.treasure_prog)
     elseif fl == 11 then
@@ -145,8 +152,6 @@ function M.evaluate(state, read_u8)
             if read_u8(base + 5) ~= 0 then alive = alive + 1 end
         end
         res.progress = string.format("Enemies left: %d", alive)
-    elseif fl == 14 then
-        res.progress = string.format("TIME: %04X -> 0500", state.time_val)
     elseif state.treasure_prog > 0 then
         res.progress = string.format("Progress: %d", state.treasure_prog)
     end

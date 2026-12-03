@@ -11,6 +11,7 @@
 --   K : Toggle Key / Door / Chest Indicators & Off-Screen Edge Ticks
 --   L : Toggle Overhead HP / Vitality Bars
 --   U : Toggle Live 60-Floor Treasure Condition Guide
+--   M : Music (BGM) On/Off, sound effects stay on
 
 -- Ensure workspace root is on package.path regardless of MAME's working directory
 local script_dir = debug.getinfo(1, "S").source:match("@(.+[\\/])") or ".\\"
@@ -25,7 +26,8 @@ local mame_plat = require("lua.platform.mame")
 local plat = mame_plat.create()
 
 -- Default configuration: "inside" uses native 3:4 blackspace/margins; press [G] for 4:3 side-panel mode
-local cfg = {
+-- Kept in a global so toggles survive a reset (F3), which reruns this script
+local cfg = _G.DRUAGA_HUD_CFG or {
     enabled     = true,
     panel_mode  = "inside", -- "inside" (native 224x288) or "side" (4:3 side-panel)
     hitboxes    = true,
@@ -33,11 +35,14 @@ local cfg = {
     indicators  = true,
     hp_bars     = true,
     treasure_ui = true,
+    bgm_off     = false,
 }
+_G.DRUAGA_HUD_CFG = cfg
 
-print("[Druaga HUD] Loaded! Hotkeys: [O] Master  [G] Inside/Side  [H] Hitboxes  [J] Hazards  [K] Key/Door/Chest  [L] HP  [U] Treasure")
+print("[Druaga HUD] Loaded! Hotkeys: [O] Master  [G] Inside/Side  [H] Hitboxes  [J] Hazards  [K] Key/Door/Chest  [L] HP  [U] Treasure  [M] Music")
 
 emu.register_frame_done(function()
+    if plat.stale() then return end
     plat.poll_hotkeys(cfg)
     if not cfg.enabled then return end
 

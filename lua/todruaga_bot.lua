@@ -8,6 +8,7 @@
 --   O : Master HUD On/Off
 --   G : Toggle Compact Inside HUD vs Widescreen Side-Panel Gadget Mode
 --   H/J/K/L/U : Toggle Hitboxes / Hazards / Key-Door-Chest / HP Bars / Treasure Guide
+--   M : Music (BGM) On/Off, sound effects stay on
 
 local script_dir = debug.getinfo(1, "S").source:match("@(.+[\\/])") or ".\\"
 local root_dir   = script_dir:gsub("[\\/]lua[\\/]$", "")
@@ -32,7 +33,8 @@ local ports = {
     btn1  = mach.ioport.ports[":BUTTONS"].fields["P1 Button 1"],
 }
 
-local cfg = {
+-- Kept in a global so toggles survive a reset (F3), which reruns this script
+local cfg = _G.DRUAGA_BOT_CFG or {
     enabled     = true,
     bot_active  = true,
     panel_mode  = "inside",
@@ -41,7 +43,9 @@ local cfg = {
     indicators  = true,
     hp_bars     = true,
     treasure_ui = true,
+    bgm_off     = false,
 }
+_G.DRUAGA_BOT_CFG = cfg
 
 local key_b = inp:code_from_token("KEYCODE_B")
 local was_driving = false
@@ -53,6 +57,7 @@ end
 print("[Druaga Bot] Loaded! Press [B] to toggle Bot Auto-Play, [G] Inside/Side HUD, [O] HUD On/Off.")
 
 emu.register_frame_done(function()
+    if plat.stale() then return end
     plat.poll_hotkeys(cfg)
     if inp:code_pressed_once(key_b) then
         cfg.bot_active = not cfg.bot_active
