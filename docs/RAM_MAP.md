@@ -15,7 +15,7 @@ All addresses verified against `disasm/todruaga_main.asm` and live MAME 0.289 ex
 | `$1017` | u8 | `floor_active` | Nonzero while floor gameplay is running (0 during transitions/death) |
 | `$101B` | u8 | `time_hi` | Floor TIME high byte (BCD/hex, e.g. `$0500` = 5000 on F14) |
 | `$101C` | u8 | `time_lo` | Floor TIME low byte |
-| `$101E` | u8 | `lives` | Remaining Gil lives |
+| `$101E` | u8 | `game_cfg` | Nonzero (1..9) during a game; NOT the lives counter (never decremented) |
 | `$1020` | u8 | `floor_clear` | Nonzero when floor is cleared / exiting door |
 | `$1022` | u8 | `has_key` | Nonzero once Gil has picked up the Key (`$B75A`) |
 | `$1023` | u8 | `door_open` | Nonzero once the floor's Door has been opened (`$B7DA`) |
@@ -48,6 +48,7 @@ All addresses verified against `disasm/todruaga_main.asm` and live MAME 0.289 ex
 
 | Address | Size | Name | Description |
 | :--- | :---: | :--- | :--- |
+| `$1703` | u8 | `lives` | Spare lives: `DEC` when a life is lost (`$DEFC`), `INC` on score extend (`$E131`); `0` = last life (`$DF50`) |
 | `$1704` | u8 | `floor_idx` | Current floor index (`0..59` for Floors 1..60) |
 | `$1707..$1708` | u16 BE | `chest_x` | Treasure Chest world X (known from frame 1 even before spawn) |
 | `$1709` | u8 | `chest_y` | Treasure Chest world Y |

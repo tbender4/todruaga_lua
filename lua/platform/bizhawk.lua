@@ -114,7 +114,7 @@ function M.create(cfg)
             return
         end
 
-        set_lbl(lbl_floor, string.format("Floor %02d  |  Lives: %d", state.floor, state.lives))
+        set_lbl(lbl_floor, string.format("Floor %02d  |  Spare: %d", state.floor, state.lives))
         set_lbl(lbl_stats, string.format("Vitality: %d/%d  |  Mattock: %d  |  Timer: %03d",
             state.gil.vitality, state.gil.max_vitality, state.mattock_uses, state.frame_cnt))
         set_lbl(lbl_time, string.format("TIME: %04X0  |  Key: %s  |  Door: %s",

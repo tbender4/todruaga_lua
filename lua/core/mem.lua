@@ -85,7 +85,7 @@ function M.snapshot(read_u8)
         floor_clear    = r(0x1020) ~= 0,
         floor          = floor_idx + 1,
         time_val       = u16_be(r, 0x101B),
-        lives          = r(0x101E),
+        lives          = r(0x1703),  -- spare lives: DEC on death ($DEFC), 0 = last life ($DF50)
         treasure_prog  = r(0x1028),
         mattock_uses   = r(0x1029),
         inv            = inv,
