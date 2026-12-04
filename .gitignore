@@ -6,7 +6,9 @@
 *.mp4
 *.webm
 *.avi
+*.mkv
 *.png
+!docs/maps/*.png
 *.gif
 
 # MAME runtime folders

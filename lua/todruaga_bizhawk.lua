@@ -5,9 +5,9 @@
 --   2. Tools -> Lua Console -> Script -> Open Script -> lua/todruaga_bizhawk.lua
 --   3. Tick "BOT AUTO-PLAY" in the gadget window to let the bot play; untick to take over.
 
-local script_dir = debug.getinfo(1, "S").source:match("@(.+[\\/])") or ".\\"
+local script_dir = debug.getinfo(1, "S").source:match("@(.+[\\/])") or "./"
 local root_dir   = script_dir:gsub("[\\/]lua[\\/]$", "")
-package.path = root_dir .. "\\?.lua;" .. root_dir .. "\\?\\init.lua;" .. package.path
+package.path = root_dir .. "/?.lua;" .. root_dir .. "/?/init.lua;" .. package.path
 
 local mem_mod      = require("lua.core.mem")
 local treasures    = require("lua.core.treasures")

@@ -3,40 +3,46 @@
 
 local M = {}
 
--- tag: "KEY" (essential), "OPT" (optional), "AVOID" (cursed/harmful), "NONE" (no chest)
+-- tag: "KEY" (needed to clear the game), "OPT" (not needed: skip it unless it is quick), "AVOID" (harmful), "NONE" (no chest)
+-- KEY = what Druaga's F59 check reads ($EA5F: Hyper Helmet 1, Hyper Armor 2, Hyper Gauntlet 2, Hyper Shield 2,
+-- Excalibur 3, Blue Crystal Rod 3), the Ruby Mace ($E770), the two Books that show hidden Doors (F29+, $B815) and
+-- Keys (F35+, $B778), the Book of Light and Bible that show the walls on F20-23 and F24-27 ($A102), and what those
+-- need: the item a floor's condition checks first ($F24C, $F402, $F94A, $F070, $F830, $F9DC, $EEBC), the Lockpick for
+-- F18's locked chest ($8341), Mattocks for F52's 4 wall breaks (Silver gets 2-4 a floor at random, $A800), and a Balance held when each Hyper item or
+-- Excalibur is taken, or it ends up one level too high ($849F, $EB4A).
 M.FLOORS = {
     [1]  = { item="Copper Mattock",      tag="KEY",   hint="Kill 3 Green Slimes" },
-    [2]  = { item="Jet Boots",           tag="KEY",   hint="Kill 2 Black Slimes" },
-    [3]  = { item="Potion of Healing",   tag="KEY",   hint="Kill the Blue Knight" },
+    [2]  = { item="Jet Boots",           tag="OPT",   hint="Kill 2 Black Slimes" },
+    [3]  = { item="Potion of Healing",   tag="OPT",   hint="Kill the Blue Knight" },
     [4]  = { item="Chime",               tag="OPT",   hint="Walk over closed Door before Key" },
     [5]  = { item="White Sword",         tag="KEY",   hint="Block 3 Magician spells with shield" },
-    [6]  = { item="Candle",              tag="KEY",   hint="Touch top wall, then move down" },
+    [6]  = { item="Candle",              tag="OPT",   hint="Touch top wall, then move down" },
     [7]  = { item="Silver Mattock",      tag="KEY",   hint="Break your Copper Mattock" },
     [8]  = { item="Potion of Power",     tag="OPT",   hint="Draw sword off the chest's row & column" }, -- $EED6; +48 Vitality ($8465)
     [9]  = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID!" },
     [10] = { item="Gauntlet",            tag="KEY",   hint="Block a Red Slime spell with shield" },
-    [11] = { item="Candle",              tag="KEY",   hint="Touch bottom wall, then move up" },
+    [11] = { item="Candle",              tag="OPT",   hint="Touch bottom wall, then move up" },
     [12] = { item="Armor",               tag="KEY",   hint="Let a Druid appear on bottom row" },
     [13] = { item="Red Line Shield",     tag="KEY",   hint="Touch closed Door, then kill all enemies" },
-    [14] = { item="Dragon Pot",          tag="AVOID", hint="AVOID!" },
-    [15] = { item="Green Necklace",      tag="KEY",   hint="Pass Blue Knight while just starting to swing your sword" },
-    [16] = { item="Permanent Candle",    tag="KEY",   hint="Touch both left & right outer walls" },
+    [14] = { item="Dragon Pot",          tag="OPT",   hint="Wait for it: kills the first dragon you touch" }, -- $EFE4: $101B = $0500; $C9E4
+    [15] = { item="Green Necklace",      tag="OPT",   hint="Pass Blue Knight while just starting to swing your sword" },
+    [16] = { item="Permanent Candle",    tag="OPT",   hint="Touch both left & right outer walls" },
     [17] = { item="Lockpick Potion",     tag="KEY",   hint="Allow Mage Ghosts to teleport five times" },
     [18] = { item="Dragon Slayer",       tag="KEY",   hint="Wait ~10s without touching outer walls" },
     [19] = { item="Book of Light",       tag="KEY",   hint="Open the Door and wait 1-3 seconds" },
     [20] = { item="Potion of Power",     tag="OPT",   hint="Open the Door without killing any enemy" }, -- $F0F4; +48 Vitality
-    [21] = { item="Green Ring",          tag="KEY",   hint="Stand still for ~10s" },
+    [21] = { item="Green Ring",          tag="OPT",   hint="Stand still for ~10s" },
     [22] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID!" },
     [23] = { item="Bible",               tag="KEY",   hint="Kill all Wizards without killing Blue Slimes" },
     [24] = { item="Balance",             tag="KEY",   hint="Swing sword on start tile and let the animation complete" },
     [25] = { item="No Treasure",         tag="NONE",  hint="No chest on Floor 25" },
     [26] = { item="Hyper Gauntlet",      tag="KEY",   hint="Kill 1 Druid and get Key" },
-    [27] = { item="Red Necklace",        tag="KEY",   hint="Walk over a Blue Will-O-Wisp" },
+    [27] = { item="Red Necklace",        tag="OPT",   hint="Walk over a Blue Will-O-Wisp" },
     [28] = { item="Book of Gate Detect", tag="KEY",   hint="Don't get the key right away on this floor. Overlap the door with your sword drawn." },
     [29] = { item="Gold Mattock",        tag="KEY",   hint="Break Silver Mattock" },
-    [30] = { item="Lockpick Potion",     tag="KEY",   hint="Walk at point A or B in a circle three times.",
+    [30] = { item="Lockpick Potion",     tag="OPT",   hint="Step onto point A or B and off again, 3 times",
              points={ {0x060, 0x18, "A"}, {0x160, 0x18, "B"} } }, -- $F35E: step on/off 3x (x low byte $60)
-    [31] = { item="Pearl",               tag="KEY",   hint="Press Player 1 Start immediately" },
+    [31] = { item="Pearl",               tag="OPT",   hint="Press Player 1 Start immediately" },
     [32] = { item="Balance",             tag="KEY",   hint="Swing sword twice in quick succession" },
     [33] = { item="Hyper Shield",        tag="KEY",   hint="Pass Silver Dragon" },
     [34] = { item="Book of Key Detect",  tag="KEY",   hint="Kill the Mirror Knights (similar to Floor 3)" },
@@ -44,31 +50,33 @@ M.FLOORS = {
     [36] = { item="Balance",             tag="KEY",   hint="Pass through a flame from a Sorcerer" },
     [37] = { item="Hyper Helmet",        tag="KEY",   hint="Pass Red Roper" },
     [38] = { item="Green Crystal Rod",   tag="KEY",   hint="Block 1 Wizard Spell with your sword drawn" },
-    [39] = { item="Red Ring",            tag="KEY",   hint="Enter the combo: Upx2 Downx5" },
+    [39] = { item="Red Ring",            tag="OPT",   hint="Enter the combo: Upx2 Downx5" },
     [40] = { item="Death Potion",        tag="AVOID", hint="AVOID!" },
-    [41] = { item="Cure Potion",         tag="AVOID", hint="AVOID!" },
-    [42] = { item="Sapphire Mace",       tag="AVOID", hint="AVOID!" },
+    [41] = { item="Cure Potion",         tag="OPT",   hint="Not needed: cancels F40's curse" }, -- $8458
+    [42] = { item="Sapphire Mace",       tag="OPT",   hint="Not needed: Druaga checks only the Ruby Mace" }, -- $E770
     [43] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID!" },
     [44] = { item="Balance",             tag="KEY",   hint="Kill Druid, Mage, Sorcerer, Wizard in order" },
     [45] = { item="Excalibur",           tag="KEY",   hint="Kill Lizard Man, Hyper Knight, Mirror Knight, Blue Knight in order" },
-    [46] = { item="Blue Necklace",       tag="KEY",   hint="Touch all four corners of the maze and return to the original place you touched" },
-    [47] = { item="Potion of Death",     tag="AVOID", hint="AVOID!" },
+    [46] = { item="Blue Necklace",       tag="OPT",   hint="Touch all four corners of the maze and return to the original place you touched" },
+    [47] = { item="Lockpick Potion",     tag="AVOID", hint="Skip: only opens F49's Energy Drain chest" },
     [48] = { item="Red Crystal Rod",     tag="KEY",   hint="Touch all four corners of the maze" },
     [49] = { item="Energy Drain Pot",    tag="AVOID", hint="AVOID!" },
     [50] = { item="Potion of Power",     tag="OPT",   hint="Touch all four outer walls" }, -- $F8CA; +48 Vitality
     [51] = { item="Balance",             tag="KEY",   hint="Hold one direction for 9-10 seconds" },
     [52] = { item="Hyper Armor",         tag="KEY",   hint="Break 4 walls with Gold Mattock" },
-    [53] = { item="Lockpick Potion",     tag="KEY",   hint="Stand on Point A facing down",
+    [53] = { item="Lockpick Potion",     tag="OPT",   hint="Stand on Point A facing down",
              points={ {0x0C0, 0xA8, "A"} } }, -- $F965: on this spot facing down
-    [54] = { item="Blue Ring",           tag="KEY",   hint="Face downwards at Point A",
+    [54] = { item="Blue Ring",           tag="OPT",   hint="Face downwards at Point A",
              points={ {0x0C0, 0x18, "A"} } }, -- $F98A: on this spot facing down
-    [55] = { item="No Treasure",         tag="NONE",  hint="AVOID!" },
-    [56] = { item="No Treasure",         tag="NONE",  hint="AVOID!" },
+    [55] = { item="No Treasure",         tag="NONE",  hint="No chest on Floor 55" },
+    [56] = { item="Empty Chest",         tag="AVOID", hint="Skip: locked chest that gives nothing" }, -- $F9AF
     [57] = { item="Ruby Mace",           tag="KEY",   hint="Kill Lizard Man, pass through door without having key and kill Succubus" },
-    [58] = { item="Blue Crystal Rod",    tag="KEY",   hint="Walk downwards at points A, B, and C in order",
+    [58] = { item="Blue Crystal Rod",    tag="KEY",   hint="Pass points A, B and C in order (any facing)",
              points={ {0x0C0, 0xA8, "A"}, {0x0C0, 0x18, "B"}, {0x0C0, 0x60, "C"} } }, -- $F9DC: in order, 2nd Rod held
     [59] = { item="Druaga Boss",         tag="NONE",  hint="Defeat Druaga" },
-    [60] = { item="Ishtar / Ki",         tag="NONE",  hint="Place Green, Red, Blue Crystal Rods" },
+    [60] = { item="Ishtar / Ki",         tag="NONE",  hint="Sword sheathed: walk 1, then 2 & 3 facing down, then 4, 5, 6, then 7 facing down",
+             points={ {0, 96, "1"}, {192, 168, "2"}, {192, 24, "3"}, {336, 96, "4"}, {408, 96, "5"}, {216, 96, "6"},
+                      {192, 96, "7"} } }, -- ending $8060; 1 = slot $2120's spot, seen at (0,96) (bot_engine reads it live)
 }
 
 -- Returns { item, tag, hint, status, progress, points }

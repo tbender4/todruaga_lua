@@ -1,7 +1,7 @@
 -- lua/todruaga_bot.lua
 -- Deliverable 2 (MAME): Human-Viable Auto-Play Bot + Full Learning HUD for The Tower of Druaga (New Ver.)
 -- Usage:
---   mame todruaga -autoboot_script C:\Users\tbend\todruaga_bot\lua\todruaga_bot.lua
+--   mame todruaga -autoboot_script lua/todruaga_bot.lua
 --
 -- Hotkeys:
 --   B : Toggle Bot Auto-Play On/Off (hand off to human at any time!)
@@ -10,9 +10,9 @@
 --   H/J/K/L/U : Toggle Hitboxes / Hazards / Key-Door-Chest / HP Bars / Treasure Guide
 --   M : Music (BGM) On/Off, sound effects stay on
 
-local script_dir = debug.getinfo(1, "S").source:match("@(.+[\\/])") or ".\\"
+local script_dir = debug.getinfo(1, "S").source:match("@(.+[\\/])") or "./"
 local root_dir   = script_dir:gsub("[\\/]lua[\\/]$", "")
-package.path = root_dir .. "\\?.lua;" .. root_dir .. "\\?\\init.lua;" .. package.path
+package.path = root_dir .. "/?.lua;" .. root_dir .. "/?/init.lua;" .. package.path
 
 local mem_mod    = require("lua.core.mem")
 local treasures  = require("lua.core.treasures")

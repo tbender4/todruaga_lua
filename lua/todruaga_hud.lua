@@ -1,7 +1,7 @@
 -- lua/todruaga_hud.lua
 -- Deliverable 1 (MAME): Learning HUD & Gadget Overlay for The Tower of Druaga (New Ver.)
 -- Usage:
---   mame todruaga -autoboot_script C:\Users\tbend\todruaga_bot\lua\todruaga_hud.lua
+--   mame todruaga -autoboot_script lua/todruaga_hud.lua
 --
 -- Hotkeys:
 --   O : Master HUD On/Off
@@ -14,9 +14,9 @@
 --   M : Music (BGM) On/Off, sound effects stay on
 
 -- Ensure workspace root is on package.path regardless of MAME's working directory
-local script_dir = debug.getinfo(1, "S").source:match("@(.+[\\/])") or ".\\"
+local script_dir = debug.getinfo(1, "S").source:match("@(.+[\\/])") or "./"
 local root_dir   = script_dir:gsub("[\\/]lua[\\/]$", "")
-package.path = root_dir .. "\\?.lua;" .. root_dir .. "\\?\\init.lua;" .. package.path
+package.path = root_dir .. "/?.lua;" .. root_dir .. "/?/init.lua;" .. package.path
 
 local mem_mod   = require("lua.core.mem")
 local treasures = require("lua.core.treasures")
